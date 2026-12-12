@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c1a2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jarvis">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Jarvis Tagesplaner</title>
+<meta name="claude:search" content="Persönliches Tages-Dashboard im Stil eines KI-Assistenten, das jeden Morgen automatisch aus Kalender und Postfach neu befüllt wird. Zeigt den aktuellen und nächsten Termin mit Countdown, einen Tageszeitstrahl, wichtige Mails, Aufgaben zum Abhaken und anstehende Prüfungen. Dunkle und helle Darstellung mit Cyan-Akzent, Kacheln im Raster, ähnlich einem Morgenbriefing oder Home-Dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: Tabs (Heute, Termine, Mails, Sport, Links). Handy: eine Spalte, Tab-Leiste unten am Daumen; ab 700px Tab-Leiste oben; ab 900px Raster mit 3 Spalten */
+:root{
+  --bg:#eef2f5;
+  --surface:#ffffff;
+  --surface-2:#e4eaef;
+  --ink:#12202b;
+  --muted:#566673;
+  --line:#cdd6de;
+  --accent:#0a7f99;
+  --accent-soft:rgba(10,127,153,.12);
+  --ok:#1d8a4e;
+  --warn:#a86400;
+  --crit:#c0392b;
+  --f-display:"Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --f-body:"IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --r:14px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c1a2b;
+    --surface:#142740;
+    --surface-2:#1c3350;
+    --ink:#f3e8e2;
+    --muted:#b59d92;
+    --line:#27415f;
+    --accent:#4b93e7;
+    --accent-soft:rgba(75,147,231,.14);
+    --ok:#6fbf8a;
+    --warn:#e0a64a;
+    --crit:#e5674f;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0c1a2b;
+  --surface:#142740;
+  --surface-2:#1c3350;
+  --ink:#f3e8e2;
+  --muted:#b59d92;
+  --line:#27415f;
+  --accent:#4b93e7;
+  --accent-soft:rgba(75,147,231,.14);
+  --ok:#6fbf8a;
+  --warn:#e0a64a;
+  --crit:#e5674f;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5;
+  padding:max(16px,env(safe-area-inset-top)) 16px 32px;}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:14px;grid-template-columns:1fr}
+@media (min-width:900px){
+  .wrap{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .span-2{grid-column:span 2}
+  .span-3{grid-column:1 / -1}
+}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;min-width:0}
+h1,h2{font-family:var(--f-display);font-weight:600;margin:0;text-wrap:balance}
+h2{font-size:.82rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px;margin-bottom:12px}
+h2 .count{font-family:var(--f-mono);letter-spacing:0;background:var(--surface-2);color:var(--ink);border-radius:999px;padding:0 8px;font-size:.78rem}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+
+/* Kopf */
+header.card{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.orb{width:44px;height:44px;border-radius:50%;flex:none;position:relative;
+  background:radial-gradient(circle at 35% 35%,#fff8 0 8%,var(--orb) 30%,transparent 72%);
+  box-shadow:0 0 18px var(--orb),inset 0 0 10px var(--orb);}
+.orb[data-state="ok"]{--orb:var(--accent)}
+.orb[data-state="warn"]{--orb:var(--warn)}
+.orb[data-state="crit"]{--orb:var(--crit)}
+@media (prefers-reduced-motion:no-preference){
+  body:not(.calm) .orb{animation:pulse 3.2s ease-in-out infinite}
+  @keyframes pulse{50%{box-shadow:0 0 28px var(--orb),inset 0 0 14px var(--orb)}}
+}
+body.calm .orb{box-shadow:none}
+.head-txt{flex:1;min-width:200px}
+.head-txt h1{font-size:1.55rem;line-height:1.2}
+.head-txt .sub{color:var(--muted);font-size:.95rem}
+.head-tools{display:flex;gap:8px;align-items:center}
+button,.btn{font:inherit;font-size:.85rem;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* KI-Zusammenfassung */
+.ai{display:flex;gap:12px;align-items:flex-start}
+.ai-tag{flex:none;font-family:var(--f-mono);font-size:.7rem;color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:1px 6px;margin-top:3px}
+.ai p{margin:0;font-style:italic;max-width:65ch}
+
+/* Orb als Link zu Jarvis */
+.orb-link{display:block;flex:none;border-radius:50%}
+.orb-link:hover .orb{transform:scale(1.06)}
+.orb{transition:transform .15s}
+
+/* Tabs: nur die Karten des gewählten Tabs sind sichtbar (Kopf und Fuß immer) */
+.wrap > [data-tab]{display:none}
+.wrap[data-view="heute"] > [data-tab~="heute"],
+.wrap[data-view="termine"] > [data-tab~="termine"],
+.wrap[data-view="mails"] > [data-tab~="mails"],
+.wrap[data-view="sport"] > [data-tab~="sport"],
+.wrap[data-view="links"] > [data-tab~="links"]{display:block}
+.tabs{display:flex;gap:4px;margin:0;padding:6px;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:10px;color:var(--muted);text-decoration:none;font-size:.72rem;font-weight:500;position:relative;-webkit-tap-highlight-color:transparent}
+.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs a[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
+.tabs a:hover{color:var(--ink)}
+.tabs .badge{position:absolute;top:2px;left:calc(50% + 8px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--bg);font-family:var(--f-mono);font-size:.68rem;font-weight:600;line-height:18px;text-align:center}
+.tabs .badge.warn{background:var(--warn)}
+.tabs .badge:empty{display:none}
+@media (max-width:699px){
+  body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+  .tabs{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+}
+@media (min-width:700px){
+  .tabs{position:sticky;top:8px;z-index:20;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+  .tabs a{flex-direction:row;justify-content:center;gap:8px;font-size:.9rem;padding:8px 10px}
+  .tabs svg{width:18px;height:18px}
+  .tabs .badge{position:static}
+}
+.card-link{margin-left:auto;font-family:var(--f-body);font-size:.82rem;letter-spacing:0;text-transform:none;color:var(--accent);text-decoration:none}
+.card-link:hover{text-decoration:underline}
+
+/* Links-Tab */
+.lgrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.lgrid + .sub-h{margin-top:20px}
+.lnk{display:flex;flex-direction:column;padding:12px 14px;border-radius:10px;background:var(--surface-2);color:var(--ink);text-decoration:none;border:1px solid transparent}
+a.lnk:hover,a.lnk:focus-visible{border-color:var(--accent);background:var(--accent-soft)}
+.lnk .l-title{font-weight:600;font-size:.95rem}
+.lnk .l-note{font-size:.8rem;color:var(--muted)}
+.lnk.off{opacity:.55}
+
+/* Jetzt / Als Nächstes */
+.now{display:flex;gap:18px;align-items:center}
+.ring{flex:none;width:96px;height:96px}
+.ring circle{fill:none;stroke-width:6}
+.ring .track{stroke:var(--surface-2)}
+.ring .bar{stroke:var(--accent);stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%}
+.ring text{fill:var(--ink);font-family:var(--f-mono);font-size:15px;font-weight:600}
+.ring .lbl{fill:var(--muted);font-size:8.5px;font-weight:400;letter-spacing:.08em}
+.now-label{font-family:var(--f-mono);font-size:.75rem;letter-spacing:.12em;color:var(--accent);text-transform:uppercase}
+.now-title{font-family:var(--f-display);font-size:1.35rem;font-weight:600;line-height:1.2;margin:2px 0}
+.now-meta{color:var(--muted);font-size:.92rem}
+.next-line{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:.92rem}
+.next-line:empty{display:none}
+.sub-h{font-family:var(--f-display);font-weight:600;font-size:.82rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+
+/* Top of mind */
+.tasks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tasks li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;background:var(--surface-2);border-radius:10px;border-left:3px solid var(--accent)}
+.tasks li.done{opacity:.55}
+.tasks li.done .t-title{text-decoration:line-through}
+.tasks li.gone{display:none}
+.tasks.show-done li.gone{display:flex}
+.done-toggle{background:none;border:0;padding:6px 0 0;color:var(--muted);font:inherit;font-size:.85rem;cursor:pointer;text-decoration:underline}
+.tasks input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--accent);flex:none}
+.t-title{font-weight:500}
+.t-why{font-size:.85rem;color:var(--muted)}
+.empty{color:var(--muted);font-size:.92rem;margin:0}
+.focus-time{font-size:2.4rem;font-weight:600;font-variant-numeric:tabular-nums;margin:2px 0 4px}
+.focus-time.running{color:var(--accent)}
+.focus-meta{color:var(--muted);font-size:.9rem;margin:0}
+.focus-btns{display:flex;gap:8px;margin-top:12px}
+.focus-btns button:disabled{opacity:.4;cursor:default;border-color:var(--line)}
+
+/* Zeitstrahl */
+.tl{list-style:none;margin:0;padding:0;position:relative}
+.tl li{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);position:relative}
+.tl li:last-child{border-bottom:0}
+.tl .time{font-family:var(--f-mono);font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.tl .ev{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.tl .kind{font-size:.7rem;font-family:var(--f-mono);border-radius:6px;padding:0 6px;border:1px solid var(--line);color:var(--muted)}
+.tl li.past{opacity:.5}
+.tl li.current{background:var(--accent-soft);border-radius:8px;padding-left:8px;margin-left:-8px}
+.tl li.current .time{color:var(--accent);font-weight:600}
+.tl .nowmark{position:absolute;left:-8px;right:0;height:2px;background:var(--accent);box-shadow:0 0 6px var(--accent)}
+
+/* Mails */
+.mail{display:grid;gap:8px}
+.mail-item{padding:10px 12px;background:var(--surface-2);border-radius:10px;border-left:3px solid var(--warn)}
+.mail-item .from{font-weight:600}
+.mail-item .why{font-size:.85rem;color:var(--muted)}
+.mail-item a{color:var(--accent)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:.85rem;padding:4px 10px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
+
+/* Prüfungen */
+.dl{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.dl li{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center}
+.dl .days{font-family:var(--f-mono);font-weight:600;font-size:1.1rem}
+.dl .bar{grid-column:1 / -1;height:5px;border-radius:3px;background:var(--surface-2);overflow:hidden}
+.dl .bar span{display:block;height:100%;background:var(--accent)}
+.dl li.soon .bar span{background:var(--warn)}
+.dl li.crit .bar span{background:var(--crit)}
+.dl li.crit .days{color:var(--crit)}
+
+/* Morgen-Liste */
+details summary{cursor:pointer;font-family:var(--f-display);font-size:.82rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.ahead{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.ahead li{display:grid;grid-template-columns:110px 1fr;gap:10px;font-size:.92rem}
+
+/* Fuß */
+footer{font-size:.82rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.src{display:inline-flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.crit{background:var(--crit)}
+.stale{color:var(--warn);font-weight:600}
+
+/* Live-Daten von Google */
+#gBtn.on{border-color:var(--ok);color:var(--ok)}
+#gBtn.err{border-color:var(--warn);color:var(--warn)}
+.live-h{font-size:.78rem;font-family:var(--f-mono);color:var(--muted);margin:0}
+.mail-item.live{border-left-color:var(--accent)}
+.mail-item.live.read{opacity:.65}
+#liveMails{margin-bottom:12px;gap:4px}
+#liveMails a,.mail-list a{color:var(--accent)}
+.mail-sum{margin:0;font-size:.92rem}
+.mail-list{margin:6px 0 10px;padding-left:18px;display:grid;gap:4px;font-size:.92rem}
+.mail-list .from{font-weight:600}
+.mail-list .unread-tag{margin-left:6px;font-family:var(--f-mono);font-size:.72rem;color:var(--accent)}
+.mail-list li{line-height:1.4}
+
+/* Sperrbildschirm */
+[hidden]{display:none !important}
+.lock{min-height:80vh;display:grid;place-items:center}
+.lock-card{width:min(360px,100%);display:grid;gap:10px;justify-items:start}
+.lock-card h1{font-size:1.6rem}
+.lock-card label{font-size:.9rem;color:var(--muted)}
+.lock-card input[type=password]{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink)}
+.lock-card .remember{display:flex;gap:8px;align-items:center}
+.lock-card button{background:var(--accent);color:var(--bg);border:0;font-weight:600;padding:8px 18px}
+.lock-err{color:var(--crit);margin:0;min-height:1.2em;font-size:.9rem}
+
+/* Training (Kennzahlen aus Hevy) */
+.fit{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:900px){ .fit{grid-template-columns:repeat(4,minmax(0,1fr))} }
+.fit .k{background:var(--surface-2);border-radius:10px;padding:10px 12px}
+.fit .k small{display:block;color:var(--muted);font-size:.8rem}
+.fit .k b{font-family:var(--f-mono);font-size:1.25rem;font-variant-numeric:tabular-nums}
+.fit .k .sub{display:block;color:var(--muted);font-size:.78rem;margin-top:2px}
+.fit .k.warn b{color:var(--warn)}
+.fit .k.ok b{color:var(--ok)}
+.fit-charts{display:grid;gap:14px;margin-top:14px}
+@media (min-width:900px){ .fit-charts{grid-template-columns:1fr 1fr} }
+.fit-chart{background:var(--surface-2);border-radius:10px;padding:10px 12px}
+.fit-chart h3{margin:0 0 6px;font-size:.85rem;font-weight:600;color:var(--ink)}
+.fit-chart svg{display:block;width:100%;height:auto;overflow:visible}
+.fit-chart .lbl{font-family:var(--f-mono);font-size:10px;fill:var(--muted)}
+.fit-chart .val{font-family:var(--f-mono);font-size:10px;fill:var(--ink)}
+.fit-chart .bar{fill:var(--accent)}
+.fit-chart .bar.now{fill:var(--accent);opacity:.45}
+.fit-chart .ref{stroke:var(--muted);stroke-dasharray:4 4;stroke-width:1}
+.fit-chart .grid{stroke:var(--line);stroke-width:1}
+.fit-note{color:var(--muted);font-size:.8rem;margin:10px 0 0}
+.fit-lead{margin:0 0 12px}
+.fit-lead b{font-family:var(--f-mono)}
+.fit-tip{color:var(--muted);font-size:.8rem;margin:4px 0 0;min-height:1.2em}
+.fit-chart .line{fill:none;stroke:var(--accent);stroke-width:2}
+.fit-chart .dot{fill:var(--accent);cursor:pointer}
+.fit-chart .dot.sel{stroke:var(--ink);stroke-width:2}
+.fit-chart .zone{fill:var(--ok);opacity:.12}
+.fit-chart .zero{stroke:var(--muted);stroke-width:1}
+.fit-kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:14px 0 0;font-size:.9rem}
+.fit-kv dt{color:var(--muted)}
+.fit-kv dd{margin:0}
+/* Altersangabe bei übernommenen Aufgaben, Abend-Modus */
+.age{color:var(--warn);font-size:.8rem;margin-top:2px}
+header.card{order:-4}
+.tabs{order:-3}
+@media (min-width:900px){ .tabs{grid-column:1 / -1} }
+section[aria-label="Tageszusammenfassung"]{order:-2}
+/* Orb oben links = App-Icon (Zahnrad); Status steht im aria-label */
+.orb{width:48px;height:48px;border-radius:50%;background:url(icon-192.png) center/cover no-repeat!important;box-shadow:0 0 0 1px rgba(75,147,231,.35),0 8px 22px rgba(0,0,0,.35)!important;animation:none!important}
+</style>
+</head>
+<body>
+
+
+
+<main class="wrap" id="app" data-view="heute">
+  <header class="card span-3">
+    <a class="orb-link" id="orbLink" target="_blank" rel="noopener" title="Mit Jarvis reden"><div class="orb" id="orb" data-state="ok" role="img" aria-label="Status des Morgenlaufs"></div></a>
+    <div class="head-txt">
+      <h1 id="greeting">Guten Morgen</h1>
+      <div class="sub" id="dateline"></div>
+    </div>
+    <div class="head-tools">
+      <button type="button" id="gBtn" hidden title="Kalender und Gmail live von Google laden">Google verbinden</button>
+      <button type="button" id="calmBtn" aria-pressed="false">Effekte reduzieren</button>
+    </div>
+  </header>
+
+  <nav class="tabs span-3" id="tabs" aria-label="Bereiche">
+    <a href="#heute" data-go="heute"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Heute</span></a>
+    <a href="#termine" data-go="termine"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Termine</span></a>
+    <a href="#mails" data-go="mails"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Mails</span><span class="badge" id="bMails"></span></a>
+    <a href="#sport" data-go="sport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg><span>Sport</span></a>
+    <a href="#links" data-go="links"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Links</span></a>
+  </nav>
+
+  <section class="card span-3" data-tab="heute" aria-label="Tageszusammenfassung">
+    <div class="ai"><span class="ai-tag">KI</span><p id="summary"></p></div>
+  </section>
+
+  <section class="card span-2" data-tab="heute" aria-label="Aktuell und Termine">
+    <h2>Aktuell</h2>
+    <div class="now">
+      <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="track" cx="50" cy="50" r="42"></circle>
+        <circle class="bar" id="ringBar" cx="50" cy="50" r="42" stroke-dasharray="263.9" stroke-dashoffset="263.9"></circle>
+        <text id="ringTxt" x="50" y="52" text-anchor="middle">--:--</text>
+        <text class="lbl" id="ringLbl" x="50" y="66" text-anchor="middle">NOCH</text>
+      </svg>
+      <div>
+        <div class="now-label" id="nowLabel">Als Nächstes</div>
+        <div class="now-title" id="nowTitle">–</div>
+        <div class="now-meta mono" id="nowMeta"></div>
+      </div>
+    </div>
+    <div class="next-line" id="nextLine"></div>
+    <h3 class="sub-h">Termine</h3>
+    <ul class="tl" id="timeline"></ul>
+  </section>
+
+  <section class="card" data-tab="termine" aria-label="Morgen" id="morgen">
+    <h2>Morgen <a class="card-link" id="calLink" target="_blank" rel="noopener" hidden>Kalender öffnen ↗</a></h2>
+    <div id="tomorrow"></div>
+  </section>
+
+  <section class="card span-3" data-tab="mails" aria-label="Mails">
+    <h2>Mails <span class="count" id="mailCount">0</span> <a class="card-link" id="gmailLink" target="_blank" rel="noopener" hidden>Gmail öffnen ↗</a></h2>
+    <div class="mail" id="liveMails" hidden></div>
+    <div class="mail" id="mails"></div>
+  </section>
+
+  <section class="card span-2" data-tab="termine" aria-label="Prüfungen und Abgaben">
+    <h2>Prüfungen &amp; Abgaben</h2>
+    <ul class="dl" id="deadlines"></ul>
+  </section>
+
+  <section class="card" data-tab="heute" aria-label="Wichtig heute">
+    <h2>Wichtig heute <span class="count" id="tomCount">0</span></h2>
+    <ul class="tasks" id="tasks"></ul>
+    <p class="empty" id="tasksEmpty" hidden>Alles erledigt.</p>
+    <button type="button" class="done-toggle" id="doneToggle" hidden></button>
+  </section>
+
+  <section class="card" data-tab="heute" aria-label="Gewohnheiten">
+    <h2>Gewohnheiten <span class="count" id="habitCount">0</span></h2>
+    <ul class="tasks" id="habitList"></ul>
+    <p class="empty" id="habitEmpty" hidden>Noch keine Gewohnheiten eingetragen.</p>
+  </section>
+
+  <section class="card" data-tab="heute" aria-label="Fokus-Timer">
+    <h2>Fokus-Timer</h2>
+    <div class="focus-time mono" id="focusTime">00:00</div>
+    <p class="focus-meta" id="focusMeta"></p>
+    <div class="focus-btns">
+      <button type="button" id="focusStart">Start</button>
+      <button type="button" id="focusStop" disabled>Stop</button>
+    </div>
+  </section>
+
+  <section class="card span-3" data-tab="sport" id="bodyCard" aria-label="Gewicht und Ernährung" hidden>
+    <h2>Gewicht &amp; Ernährung <span class="muted" id="bodyMeta" style="text-transform:none;letter-spacing:0;font-family:var(--f-body)"></span></h2>
+    <p class="fit-lead" id="bodyLead"></p>
+    <div class="fit" id="body"></div>
+    <div class="fit-chart" style="margin-top:14px"><h3>Trendgewicht und Zielpfad <span class="muted" style="font-weight:400" id="bodyPathLbl"></span></h3><div id="bodyChart"></div><p class="fit-tip" id="bodyTip">Punkt antippen für Details.</p></div>
+    <dl class="fit-kv" id="bodyEval"></dl>
+    <p class="fit-note">Feste Werte aus deinem Sport-Artefakt, keine Live-Daten. Neue Werte trägt Jarvis auf Zuruf in data/koerper.json nach.</p>
+  </section>
+
+  <section class="card span-3" data-tab="sport" id="fitCard" aria-label="Training">
+    <h2>Training <span class="muted" id="fitMeta" style="text-transform:none;letter-spacing:0;font-family:var(--f-body)"></span></h2>
+    <div class="fit" id="fit"><p class="empty">Keine Trainingsdaten vorhanden.</p></div>
+    <div class="fit-charts" id="fitCharts" hidden>
+      <div class="fit-chart"><h3>Einheiten pro Woche <span class="muted" style="font-weight:400">(Plan 3, gestrichelt)</span></h3><div id="fitChartSessions"></div></div>
+      <div class="fit-chart"><h3>Volumen pro Woche in Tonnen <span class="muted" style="font-weight:400">(ohne Aufwärmsätze)</span></h3><div id="fitChartVolume"></div></div>
+    </div>
+    <div class="fit-charts" id="trendCharts" hidden>
+      <div class="fit-chart"><h3>Form (TSB) in % <span class="muted" style="font-weight:400">(8 Wochen, grün = gute Aufbauzone)</span></h3><div id="fitChartTsb"></div><p class="fit-tip" id="tsbTip">Punkt antippen für Details.</p></div>
+      <div class="fit-chart"><h3>ACWR (Volumen) <span class="muted" style="font-weight:400">(8 Wochen, grün = 0,8 bis 1,3)</span></h3><div id="fitChartAcwr"></div><p class="fit-tip" id="acwrTip">Punkt antippen für Details.</p></div>
+    </div>
+    <p class="fit-note" id="fitNote" hidden></p>
+  </section>
+
+  <section class="card span-3" data-tab="sport" id="hcCard" aria-label="Health Connect" hidden>
+    <h2>Health Connect <span class="muted" id="hcMeta" style="text-transform:none;letter-spacing:0;font-family:var(--f-body)"></span></h2>
+    <div class="fit" id="hc"></div>
+    <p class="fit-note">Gewicht aus Starfit über Health Connect.</p>
+  </section>
+
+  <section class="card span-3" data-tab="links" aria-label="Schnellzugriff">
+    <h2>Schnellzugriff</h2>
+    <div id="linkGroups"><p class="empty">Noch keine Links eingetragen.</p></div>
+  </section>
+
+  <footer class="card span-3" id="footer"></footer>
+</main>
+
+<div class="lock" id="lock" hidden>
+  <form class="card lock-card" id="lockForm">
+    <div class="orb" data-state="ok" aria-hidden="true"></div>
+    <h1>Jarvis</h1>
+    <label for="pw">Passwort</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <label class="remember"><input id="rememberPw" type="checkbox" checked> Auf diesem Gerät merken</label>
+    <button type="submit">Entsperren</button>
+    <p class="lock-err" id="lockErr" role="alert"></p>
+  </form>
+</div>
+
+<script>
+/* Daten kommen verschlüsselt aus data.enc.json (AES-GCM, Schlüssel per PBKDF2 aus dem Passwort). */
+(function(){
+  var PWKEY='jarvis-pw';
+  function b64(s){ return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0);}); }
+  async function decrypt(enc,pw){
+    var base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+    var key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(enc.salt),iterations:enc.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+    var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(enc.iv)},key,b64(enc.ct));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }
+  function getPw(){ try{ return localStorage.getItem(PWKEY); }catch(e){ return null; } }
+  function setPw(v){ try{ v?localStorage.setItem(PWKEY,v):localStorage.removeItem(PWKEY); }catch(e){} }
+  var app=document.getElementById('app'), lock=document.getElementById('lock');
+  fetch('data.enc.json',{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+  .then(function(enc){
+    function showLock(msg){ app.hidden=true; lock.hidden=false; document.getElementById('lockErr').textContent=msg||''; document.getElementById('pw').focus(); }
+    function open(pw,remember){
+      // Nur ein Fehler beim Entschlüsseln heißt "Passwort falsch". Ein Fehler beim Anzeigen wird extra gemeldet.
+      return decrypt(enc,pw).then(function(D){
+        if(remember) setPw(pw); lock.hidden=true; app.hidden=false;
+        try{ render(D); }
+        catch(e){ console.error(e); document.getElementById('summary').textContent='Passwort richtig, aber die Seite hat einen Anzeigefehler ('+e.message+').'; }
+      }, function(){ setPw(null); showLock('Passwort falsch. Bitte noch einmal.'); });
+    }
+    document.getElementById('lockForm').addEventListener('submit',function(ev){ ev.preventDefault(); open(document.getElementById('pw').value,document.getElementById('rememberPw').checked); });
+    var saved=getPw(); if(saved) open(saved,true); else showLock();
+  })
+  .catch(function(e){ document.getElementById('summary').textContent='Daten konnten nicht geladen werden ('+e.message+'). Seite neu laden.'; });
+  if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(function(){}); }
+})();
+
+function render(D){
+
+  var $ = function(id){ return document.getElementById(id); };
+  var el = function(tag, cls, txt){ var n=document.createElement(tag); if(cls) n.className=cls; if(txt!=null) n.textContent=txt; return n; };
+  var WD = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+  var WDs = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+  var hm = function(d){ return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+  var dmy = function(d){ return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'; };
+  var store = {
+    get:function(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+    set:function(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  };
+  function isoWeek(d){ var t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); var day=t.getUTCDay()||7; t.setUTCDate(t.getUTCDate()+4-day); var y=new Date(Date.UTC(t.getUTCFullYear(),0,1)); return Math.ceil(((t-y)/864e5+1)/7); }
+
+  // Kopf
+  var day = new Date(D.date+'T12:00:00');
+  $('greeting').textContent = D.greeting || 'Guten Morgen';
+  $('dateline').textContent = WD[day.getDay()]+', '+day.getDate()+'. '+day.toLocaleString('de-DE',{month:'long'})+' · KW '+isoWeek(day);
+  if(new Date().toDateString()!==day.toDateString()){ $('dateline').appendChild(el('span','stale',' · Daten nicht von heute')); }
+  $('summary').textContent = D.summary || '';
+
+  // Ruhemodus
+  var calm = store.get('jarvis-calm')==='1';
+  function applyCalm(){ document.body.classList.toggle('calm',calm); $('calmBtn').setAttribute('aria-pressed',calm?'true':'false'); $('calmBtn').textContent = calm?'Effekte an':'Effekte reduzieren'; }
+  $('calmBtn').addEventListener('click',function(){ calm=!calm; store.set('jarvis-calm',calm?'1':'0'); applyCalm(); });
+  applyCalm();
+
+  // Google-Links (Gmail, Kalender): Auf dem Handy soll die installierte App aufgehen, sonst die Webseite.
+  // Android: intent://-Link mit Browser-Ausweichadresse (Chrome öffnet die App, falls installiert).
+  // iPhone/iPad: App-Schema (googlegmail:// / googlecalendar://); öffnet sich die App nicht, wird nach 1,2 s die Webseite geöffnet.
+  // Am PC und in anderen Browsern bleibt es ein normaler Link.
+  function linkTo(a, url){
+    a.href=url; a.target='_blank'; a.rel='noopener';
+    var m=/^https:\/\/(mail|calendar)\.google\.com\//.exec(url||'');
+    if(!m) return;
+    var ua=navigator.userAgent||'';
+    if(/Android/i.test(ua)){
+      var pkg=m[1]==='mail'?'com.google.android.gm':'com.google.android.calendar';
+      // Startet die App direkt (Hauptbildschirm), ohne dass die App die Webadresse annehmen muss.
+      // Ist die App nicht installiert, öffnet Chrome die Webseite.
+      a.href='intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package='+pkg+';S.browser_fallback_url='+encodeURIComponent(url)+';end';
+      a.removeAttribute('target'); // Intent im selben Tab auslösen; ein neuer Tab fängt Chrome im Handy oft ab
+    } else if(/iPhone|iPad|iPod/.test(ua)){
+      var scheme=m[1]==='mail'?'googlegmail://':'googlecalendar://';
+      a.addEventListener('click',function(ev){
+        ev.preventDefault();
+        setTimeout(function(){ if(!document.hidden) window.open(url,'_blank','noopener'); },1200);
+        location.href=scheme;
+      });
+    }
+  }
+
+  // Schnellzugriff (aus data/links.json): Eintrag "jarvis" liegt auf dem Orb, der Rest im Menü
+  var links=D.links||[];
+  var jv=links.filter(function(l){return l.id==='jarvis'&&l.url;})[0];
+  // Orb oben links führt immer zum Claude-Projekt "Jarvis"
+  $('orbLink').href='https://claude.ai/code/project/chan_01VUENUHerPd3Fy5svCvsqYU';
+  $('orbLink').setAttribute('aria-label','Jarvis in Claude öffnen');
+  // Links-Tab: alle Links nach Gruppe; Gmail und Kalender zusätzlich direkt in ihren Karten
+  if(links.length) $('linkGroups').textContent='';
+  var groups={}, gOrder=[];
+  links.forEach(function(l){ var g=l.group||'Sonstiges'; if(!groups[g]){groups[g]=[];gOrder.push(g);} groups[g].push(l); });
+  gOrder.forEach(function(g){
+    $('linkGroups').appendChild(el('h3','sub-h',g));
+    var grid=el('div','lgrid');
+    groups[g].forEach(function(l){
+      var n;
+      if(l.url){ n=el('a','lnk'); linkTo(n,l.url); }
+      else { n=el('div','lnk off'); n.setAttribute('aria-disabled','true'); }
+      n.appendChild(el('span','l-title',l.title));
+      n.appendChild(el('span','l-note',l.url?(l.note||''):'Link fehlt noch'));
+      grid.appendChild(n);
+    });
+    $('linkGroups').appendChild(grid);
+  });
+  [['gmail','gmailLink'],['kalender','calLink']].forEach(function(p){
+    var l=links.filter(function(x){return x.id===p[0]&&x.url;})[0];
+    if(l){ linkTo($(p[1]), l.url); $(p[1]).hidden=false; }
+  });
+
+  // Tabs: Adresse #heute, #termine, #mails, #sport, #links (Zurück-Taste des Handys wechselt zurück)
+  var TABS=['heute','termine','mails','sport','links'];
+  function showTab(t, scroll){
+    if(TABS.indexOf(t)<0) t='heute';
+    $('app').dataset.view=t;
+    document.querySelectorAll('#tabs a').forEach(function(a){ if(a.dataset.go===t) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
+    if(scroll) window.scrollTo(0,0);
+  }
+  $('tabs').addEventListener('click',function(ev){
+    var a=ev.target.closest('a[data-go]'); if(!a) return;
+    ev.preventDefault();
+    if(a.dataset.go!==$('app').dataset.view) history.pushState(null,'','#'+a.dataset.go);
+    showTab(a.dataset.go,true);
+  });
+  window.addEventListener('popstate',function(){ showTab(location.hash.slice(1),true); });
+  showTab(location.hash.slice(1),false);
+
+  // Top of mind
+  // Erledigte Aufgaben werden ausgeblendet; „N erledigt anzeigen“ holt sie zurück (z. B. zum Rückgängigmachen).
+  var tasks = D.topOfMind||[];
+  if(!tasks.length){ $('tasks').appendChild(el('p','empty','Heute steht nichts Besonderes an.')); }
+  var showDone=false, taskEls={};
+  // Abhaken für alle Geräte: Häkchen liegen im lokalen Speicher (jarvis-done-<id>, Zeitpunkt in jarvis-done-<id>-at)
+  // und werden mit Google Drive abgeglichen, sobald Google verbunden ist (siehe Live-Skript unten).
+  window.JarvisTasks = {
+    onToggle:null,
+    local:function(){ var m={}; Object.keys(taskEls).forEach(function(id){ var v=store.get('jarvis-done-'+id), at=Number(store.get('jarvis-done-'+id+'-at'))||0; if(v!=null) m[id]={done:v==='1',at:at}; }); return m; },
+    apply:function(map){
+      var changed=false;
+      Object.keys(map).forEach(function(id){
+        var x=map[id], key='jarvis-done-'+id; if(!x) return;
+        var at=Number(store.get(key+'-at'))||0; if(x.at<=at) return;
+        store.set(key,x.done?'1':'0'); store.set(key+'-at',String(x.at));
+        var o=taskEls[id]; if(!o||o.fixed) return;
+        o.cb.checked=x.done; o.li.classList.toggle('done',x.done); o.li.classList.toggle('gone',x.done); changed=true;
+      });
+      if(changed) refreshTasks();
+    }
+  };
+  function refreshTasks(){
+    var items=$('tasks').querySelectorAll('li'), open=0, done=0;
+    items.forEach(function(li){ if(li.classList.contains('done')) done++; else open++; });
+    $('tomCount').textContent=open;
+    $('tasksEmpty').hidden = !(tasks.length && open===0);
+    var bt=$('doneToggle'); bt.hidden = done===0;
+    bt.textContent = showDone ? 'Erledigte ausblenden' : (done+' erledigt anzeigen');
+    $('tasks').classList.toggle('show-done',showDone);
+  }
+  $('doneToggle').addEventListener('click',function(){ showDone=!showDone; refreshTasks(); });
+  tasks.forEach(function(t){
+    var li=el('li'); var key='jarvis-done-'+t.id;
+    var cb=el('input'); cb.type='checkbox'; cb.id='cb-'+t.id; var local=store.get(key); cb.checked = t.done===true || local==='1';
+    var box=el('label'); box.htmlFor=cb.id;
+    box.appendChild(el('div','t-title',t.title));
+    if(t.why) box.appendChild(el('div','t-why',t.why));
+    var idDate=/^(\d{4}-\d{2}-\d{2})/.exec(t.id||'');
+    if(idDate && !(t.done===true||local==='1')){
+      var t0=new Date(); t0.setHours(12,0,0,0);
+      var age=Math.round((t0-new Date(idDate[1]+'T12:00:00'))/864e5);
+      if(age>=1) box.appendChild(el('div','age','seit '+age+(age===1?' Tag':' Tagen')+' offen'));
+    }
+    if(t.link){ var a=el('a',null,'Öffnen'); linkTo(a,t.link); box.appendChild(a); }
+    li.appendChild(cb); li.appendChild(box);
+    li.classList.toggle('done',cb.checked); li.classList.toggle('gone',cb.checked);
+    var timer=null;
+    cb.addEventListener('change',function(){
+      store.set(key,cb.checked?'1':'0'); store.set(key+'-at',String(Date.now()));
+      li.classList.toggle('done',cb.checked); clearTimeout(timer);
+      if(cb.checked){ timer=setTimeout(function(){ li.classList.add('gone'); refreshTasks(); },700); }
+      else { li.classList.remove('gone'); }
+      refreshTasks();
+      if(window.JarvisTasks.onToggle) window.JarvisTasks.onToggle();
+    });
+    taskEls[t.id]={cb:cb,li:li,fixed:t.done===true};
+    $('tasks').appendChild(li);
+  });
+  refreshTasks();
+
+  // Mails
+  var mails=D.mails||[]; $('mailCount').textContent=mails.length; $('bMails').textContent=mails.length||'';
+  if(!mails.length) $('mails').appendChild(el('p','empty','Keine Mail braucht heute eine Antwort.'));
+  // Nur zusammengefasst: eine Zeile pro wichtiger Mail (Absender + Grund), keine Betreffs
+  if(mails.length){
+    $('mails').appendChild(el('p','mail-sum',mails.length===1?'1 Mail braucht Aufmerksamkeit:':mails.length+' Mails brauchen Aufmerksamkeit:'));
+    var ml=el('ul','mail-list');
+    mails.forEach(function(m){
+      var li=el('li'); var f=m.link?el('a','from',m.from):el('span','from',m.from);
+      if(m.link){ linkTo(f,m.link); }
+      li.appendChild(f); if(m.why||m.subject) li.appendChild(el('span','muted',' – '+(m.why||m.subject)));
+      ml.appendChild(li);
+    });
+    $('mails').appendChild(ml);
+  }
+  if(D.unimportantMails && D.unimportantMails.count){
+    var c=el('span','chip',D.unimportantMails.count+' unwichtige Mails'+(D.unimportantMails.note?' · '+D.unimportantMails.note:''));
+    $('mails').appendChild(c);
+  }
+
+  // Prüfungen
+  var dls=(D.deadlines||[]).slice().sort(function(a,b){return new Date(a.date)-new Date(b.date);});
+  function renderDeadlines(){
+    $('deadlines').textContent='';
+    var today=new Date(); today.setHours(0,0,0,0);
+    dls.forEach(function(x){
+      var dt=new Date(x.date); var dd=new Date(dt); dd.setHours(0,0,0,0);
+      var days=Math.round((dd-today)/864e5); if(days<0) return;
+      var li=el('li'); if(days<=2) li.className='crit'; else if(days<=7) li.className='soon';
+      var left=el('div'); left.appendChild(el('div','t-title',x.title));
+      left.appendChild(el('div','t-why',(x.kind?x.kind+' · ':'')+WDs[dt.getDay()]+' '+dmy(dt)+' '+hm(dt)));
+      li.appendChild(left);
+      li.appendChild(el('div','days',days===0?'heute':days===1?'morgen':'noch '+days+' Tage'));
+      var bar=el('div','bar'); var s=el('span'); s.style.width=Math.max(4,100-Math.min(100,days/60*100))+'%'; bar.appendChild(s); li.appendChild(bar);
+      $('deadlines').appendChild(li);
+    });
+    if(!$('deadlines').children.length) $('deadlines').appendChild(el('p','empty','Keine Prüfungen oder Abgaben eingetragen.'));
+  }
+  renderDeadlines();
+
+  // Morgen
+  var tm=D.tomorrow||[];
+  var greetBase=D.greeting||'Guten Morgen';
+  var greetRest=greetBase.indexOf(',')>=0?greetBase.slice(greetBase.indexOf(',')):'';
+  function renderTomorrow(){
+    $('tomorrow').textContent='';
+    if(!tm.length) $('tomorrow').appendChild(el('p','empty','Morgen keine Termine.'));
+    var tl2=el('ul','ahead'); tl2.style.marginTop='0';
+    tm.forEach(function(e){ var s=new Date(e.start), en=new Date(e.end); var li=el('li'); li.appendChild(el('span','mono muted',hm(s)+'–'+hm(en))); li.appendChild(el('span',null,e.title+(e.kind?' · '+e.kind:''))); tl2.appendChild(li); });
+    if(tm.length) $('tomorrow').appendChild(tl2);
+  }
+  renderTomorrow();
+
+  // Training (Hevy-Kennzahlen, nur wenn vorhanden). Aufbau wie Janeks Sport-Artefakt:
+  // Einheiten (8 Wochen, Push/Pull), pro Woche (Plan 3), Dauer (Budget 90–120 min), dazu Wochen-Diagramme.
+  if(D.fitness){
+    var f=D.fitness;
+    var dm=function(iso){ return iso?iso.split('-').reverse().slice(0,2).join('.')+'.':'–'; };
+    var num=function(v){ return v==null?'–':String(v).replace('.',','); };
+    $('fitMeta').textContent=(f.exportedAt?'Stand '+f.exportedAt.slice(0,10).split('-').reverse().join('.')+' · ':'')+(f.lastSession?'letzte Einheit '+f.lastSession.split('-').reverse().join('.'):'keine Daten');
+    var items=[];
+    if(f.sessions8w!=null){
+      var split=[f.push8w+' Push',f.pull8w+' Pull'];
+      if(f.legs8w) split.push(f.legs8w+' Beine');
+      if(f.other8w) split.push(f.other8w+' andere');
+      items.push(['Einheiten (8 Wochen)', String(f.sessions8w), split.join(' · ')+(f.period?' · '+dm(f.period.from)+'–'+dm(f.period.to):'')]);
+      items.push(['Einheiten pro Woche', num(f.perWeek8w), 'Plan: 3 (Di, Do, Sa)', f.perWeek8w>=2.5?'ok':'warn']);
+      items.push(['Dauer je Einheit (Median)', f.durationMedianMin==null?'–':f.durationMedianMin+' min', 'Budget 90–120 min', f.durationMedianMin==null?'':(f.durationMedianMin<=120?'ok':'warn')]);
+    }
+    items.push(['Tage seit letztem Training', f.daysSinceLast==null?'–':String(f.daysSinceLast), f.lastSession?'zuletzt '+dm(f.lastSession):'', f.daysSinceLast!=null&&f.daysSinceLast>4?'warn':'']);
+    items.push(['Volumen 7 Tage', num(f.volume7dT)+' t', 'ohne Aufwärmsätze']);
+    var tsbP=f.tsb==null||!f.ctl?null:Math.round(f.tsb/f.ctl*100);
+    items.push(['Form (TSB)', tsbP==null?'–':(tsbP>0?'+':'')+tsbP+' %', 'Fitness minus Ermüdung']);
+    items.push(['ACWR (Volumen)', num(f.acwr), 'gut: 0,8 bis 1,3'+(f.acwrSets!=null?' · nach Sätzen '+num(f.acwrSets):''), f.acwr==null?'':(f.acwr>=0.8&&f.acwr<=1.3?'ok':'warn')]);
+    if(f.load7d!=null) items.push(['Belastung 7 Tage (sRPE)', String(f.load7d), 'RPE × Minuten'+(f.acwrLoad!=null?' · ACWR '+num(f.acwrLoad):''), f.acwrLoad==null?'':(f.acwrLoad>=0.8&&f.acwrLoad<=1.3?'ok':'warn')]);
+    var fit=$('fit'); fit.textContent='';
+    items.forEach(function(it){ var k=el('div','k'+(it[3]?' '+it[3]:'')); k.appendChild(el('small',null,it[0])); k.appendChild(el('b',null,it[1])); if(it[2]) k.appendChild(el('span','sub',it[2])); fit.appendChild(k); });
+
+    // Balkendiagramm als SVG (ohne Bibliothek). Wert steht über jedem Balken, Tooltip per <title>.
+    function bars(box, rows, key, ref, fmt){
+      var NS='http://www.w3.org/2000/svg', W=360, H=150, ml=6, mr=6, mt=14, mb=20;
+      var max=Math.max(ref||0, 1); rows.forEach(function(r){ if(r[key]>max) max=r[key]; });
+      var bw=(W-ml-mr)/rows.length, y=function(v){ return H-mb-(v/max)*(H-mb-mt); };
+      var svg=document.createElementNS(NS,'svg'); svg.setAttribute('viewBox','0 0 '+W+' '+H); svg.setAttribute('role','img');
+      function mk(tag,attrs,txt){ var n=document.createElementNS(NS,tag); for(var a in attrs) n.setAttribute(a,attrs[a]); if(txt!=null) n.textContent=txt; svg.appendChild(n); return n; }
+      mk('line',{x1:ml,x2:W-mr,y1:H-mb,y2:H-mb,'class':'grid'});
+      rows.forEach(function(r,i){
+        var v=r[key]||0, x=ml+i*bw+bw*0.15, w=bw*0.7, last=i===rows.length-1;
+        var b=mk('rect',{x:x,y:y(v),width:w,height:Math.max(0,H-mb-y(v)),rx:2,'class':'bar'+(last?' now':'')});
+        var t=document.createElementNS(NS,'title'); t.textContent='Woche ab '+dm(r.week)+': '+fmt(v)+(last?' (läuft noch)':''); b.appendChild(t);
+        if(v) mk('text',{x:x+w/2,y:y(v)-3,'text-anchor':'middle','class':'val'},fmt(v));
+        if(i%2===rows.length%2 || rows.length<=8) mk('text',{x:x+w/2,y:H-6,'text-anchor':'middle','class':'lbl'},dm(r.week));
+      });
+      if(ref) mk('line',{x1:ml,x2:W-mr,y1:y(ref),y2:y(ref),'class':'ref'});
+      svg.setAttribute('aria-label',rows.map(function(r){ return 'Woche ab '+dm(r.week)+': '+fmt(r[key]||0); }).join('; '));
+      box.textContent=''; box.appendChild(svg);
+    }
+    if(f.weekly && f.weekly.length){
+      $('fitCharts').hidden=false;
+      bars($('fitChartSessions'), f.weekly, 'sessions', 3, function(v){ return String(v); });
+      bars($('fitChartVolume'), f.weekly, 'volumeT', 0, function(v){ return num(v); });
+    }
+    // Verlauf Form (TSB in %) und ACWR als Liniendiagramm mit grüner Zielzone. Punkt antippen zeigt den Tageswert.
+    function trendLine(box, tip, rows, key, zone, mark, fmt, explain){
+      rows=rows.filter(function(r){ return r[key]!=null; }); if(rows.length<2) return false;
+      var NS='http://www.w3.org/2000/svg', W=360, H=170, ml=30, mr=8, mt=10, mb=20;
+      var lo=Math.min(zone[0],mark), hi=Math.max(zone[1],mark);
+      rows.forEach(function(r){ if(r[key]<lo) lo=r[key]; if(r[key]>hi) hi=r[key]; });
+      var pad=(hi-lo)*0.08; lo-=pad; hi+=pad;
+      var x=function(i){ return ml+i*(W-ml-mr)/(rows.length-1); }, y=function(v){ return mt+(hi-v)/(hi-lo)*(H-mt-mb); };
+      var svg=document.createElementNS(NS,'svg'); svg.setAttribute('viewBox','0 0 '+W+' '+H); svg.setAttribute('role','img');
+      function mk(tag,a,txt){ var n=document.createElementNS(NS,tag); for(var k in a) n.setAttribute(k,a[k]); if(txt!=null) n.textContent=txt; svg.appendChild(n); return n; }
+      mk('rect',{x:ml,y:y(zone[1]),width:W-ml-mr,height:Math.max(0,y(zone[0])-y(zone[1])),'class':'zone'});
+      mk('line',{x1:ml,x2:W-mr,y1:H-mb,y2:H-mb,'class':'grid'});
+      mk('line',{x1:ml,x2:W-mr,y1:y(mark),y2:y(mark),'class':'zero'});
+      [zone[0],zone[1],mark].forEach(function(v){ mk('text',{x:ml-4,y:y(v)+3,'text-anchor':'end','class':'lbl'},fmt(v)); });
+      rows.forEach(function(r,i){ if(i%14===(rows.length-1)%14) mk('text',{x:x(i),y:H-6,'text-anchor':'middle','class':'lbl'},dm(r.day)); });
+      mk('path',{d:rows.map(function(r,i){ return (i?'L':'M')+x(i).toFixed(1)+' '+y(r[key]).toFixed(1); }).join(' '),'class':'line'});
+      var dots=[];
+      function pick(i){ dots.forEach(function(d,j){ d.setAttribute('class','dot'+(j===i?' sel':'')); }); tip.textContent=dm(rows[i].day)+': '+fmt(rows[i][key])+' · '+explain(rows[i][key]); }
+      rows.forEach(function(r,i){
+        var last=i===rows.length-1, d=mk('circle',{cx:x(i),cy:y(r[key]),r:last?4:2.2,'class':'dot'});
+        var t=document.createElementNS(NS,'title'); t.textContent=dm(r.day)+': '+fmt(r[key]); d.appendChild(t);
+        d.addEventListener('click',function(){ pick(i); }); dots.push(d);
+      });
+      var lr=rows[rows.length-1]; mk('text',{x:x(rows.length-1),y:y(lr[key])-8,'text-anchor':'end','class':'val'},fmt(lr[key]));
+      svg.setAttribute('aria-label','Verlauf vom '+dm(rows[0].day)+' bis '+dm(lr.day)+', zuletzt '+fmt(lr[key]));
+      box.textContent=''; box.appendChild(svg); pick(rows.length-1);
+      return true;
+    }
+    var pctTxt=function(v){ return (v>0?'+':'')+v+' %'; };
+    var tsbText=function(v){ return v==null?'':v>5?'frisch, eher wenig trainiert':v>=-10?'ausgeglichen':v>=-30?'Aufbau, normale Ermüdung':'viel Ermüdung, auf Erholung achten'; };
+    var acwrText=function(v){ return v==null?'':v<0.8?'weniger als sonst':v<=1.3?'im grünen Bereich':v<=1.5?'deutlich mehr als sonst':'sprunghaft mehr, Verletzungsrisiko steigt'; };
+    if(f.trend && f.trend.length){
+      var a1=trendLine($('fitChartTsb'), $('tsbTip'), f.trend, 'tsbPct', [-30,-10], 0, pctTxt, tsbText);
+      var a2=trendLine($('fitChartAcwr'), $('acwrTip'), f.trend, 'acwr', [0.8,1.3], 1, num, acwrText);
+      $('trendCharts').hidden=!(a1||a2);
+    }
+    if(f.stale){
+      var sn=$('fitNote'); sn.hidden=false;
+      sn.textContent='Die Zahlen stammen vom Stand'+(f.exportedAt?' '+f.exportedAt.slice(0,10).split('-').reverse().join('.'):'')+'. Ein neuerer Export aus Drive wird übernommen, sobald er da ist.';
+    } else if(f.daysSinceLast!=null && f.daysSinceLast>10){
+      var n=$('fitNote'); n.hidden=false;
+      n.textContent='Hinweis: Die letzte Einheit in der Hevy-Datei auf Google Drive ist '+f.daysSinceLast+' Tage alt. Wenn du seitdem trainiert hast, ist der Export dort nicht aktuell.';
+    }
+  }
+
+  // Gewohnheiten und Fokus-Timer. Lokal gespeichert und über Drive abgeglichen (Dateien Jarvis-gewohnheiten.json
+  // und Jarvis-fokus.json, siehe Live-Skript). Jeder Eintrag hat einen Zeitpunkt "at"; der neuere gewinnt.
+  var HK='jarvis-gewohnheiten', FK='jarvis-fokus';
+  var readMap=function(k){ try{ return JSON.parse(store.get(k)||'{}')||{}; }catch(e){ return {}; } };
+  var writeMap=function(k,m){ store.set(k,JSON.stringify(m)); };
+  var dayKey=function(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+  var habitList=(D.gewohnheiten&&D.gewohnheiten.habits)||[];
+  window.JarvisSinks={
+    habits:{file:'Jarvis-gewohnheiten.json', keep:120, onChange:null,
+      local:function(){ return readMap(HK); },
+      apply:function(m){ writeMap(HK,m); renderHabits(); }},
+    focus:{file:'Jarvis-fokus.json', keep:60, onChange:null,
+      local:function(){ return readMap(FK); },
+      apply:function(m){ writeMap(FK,m); renderFocus(); }}
+  };
+  function kick(k){ var s=window.JarvisSinks[k]; if(s&&s.onChange) s.onChange(); }
+  function habitDone(m,hid,day){ var x=m[hid+'|'+day]; return !!(x&&x.d); }
+  // Fällig ist eine Gewohnheit an festen Wochentagen ("tage": 0=So … 6=Sa) oder alle N Tage ab Start ("alle").
+  function dayNum(d){ return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5); }
+  function isDue(h,d){
+    // Termin-Gewohnheit: nur heute, wenn im Kalender ein passender Termin steht (z. B. "Gym").
+    // evs ist beim ersten Zeichnen noch nicht gesetzt, dann die Termine aus dem Briefing nehmen.
+    if(h.termin) return dayKey(d)===dayKey(new Date()) && (evs||D.events||[]).some(function(e){ return (e.title||'').toLowerCase().indexOf(h.termin.toLowerCase())>=0; });
+    if(h.tage) return h.tage.indexOf(d.getDay())>=0;
+    if(h.alle){ var p=h.alle.start.split('-'), diff=dayNum(d)-Math.round(Date.UTC(+p[0],+p[1]-1,+p[2])/864e5); return diff>=0 && diff%h.alle.tage===0; }
+    return true;
+  }
+  // Serie: zählt fällige Tage in Folge. Heute darf noch offen sein, ohne die Serie zu brechen.
+  function habitStreak(m,h){
+    var d=new Date(), n=0, today=true;
+    // Bei Termin-Gewohnheiten kenne ich vergangene Kalendertage nicht. Dort zählt die Serie abgehakter Tage in Folge.
+    if(h.termin){
+      for(var j=0;j<800;j++){ if(habitDone(m,h.id,dayKey(d))) n++; else if(!today) break; today=false; d.setDate(d.getDate()-1); }
+      return n;
+    }
+    for(var i=0;i<800;i++){
+      if(isDue(h,d)){ if(habitDone(m,h.id,dayKey(d))) n++; else if(!today) break; }
+      today=false; d.setDate(d.getDate()-1);
+    }
+    return n;
+  }
+  function renderHabits(){
+    var ul=$('habitList'), m=readMap(HK), now=new Date(), today=dayKey(now), doneCount=0, due=0;
+    ul.innerHTML='';
+    habitList.forEach(function(h){
+      if(!isDue(h,now)) return;
+      due++;
+      var li=el('li'), cb=el('input'), lab=el('label','t-title',h.name), n=habitStreak(m,h);
+      cb.type='checkbox'; cb.id='hb-'+h.id; lab.htmlFor=cb.id;
+      cb.checked=habitDone(m,h.id,today); if(cb.checked) doneCount++;
+      cb.addEventListener('change',function(){
+        var mm=readMap(HK); mm[h.id+'|'+today]={d:cb.checked,at:Date.now()}; writeMap(HK,mm);
+        renderHabits(); kick('habits');
+      });
+      li.appendChild(cb); li.appendChild(lab);
+      li.appendChild(el('span','muted',' Serie: '+n+(n===1?' Tag':' Tage')));
+      li.classList.toggle('done',cb.checked);
+      ul.appendChild(li);
+    });
+    $('habitCount').textContent=doneCount+'/'+due;
+    var empty=$('habitEmpty'); empty.hidden=due>0;
+    empty.textContent=habitList.length?'Heute ist nichts fällig.':'Noch keine Gewohnheiten eingetragen.';
+  }
+  function openSession(m){ var best=null; Object.keys(m).forEach(function(k){ var s=m[k]; if(s&&s.end==null&&(!best||s.start>best.s.start)) best={k:k,s:s}; }); return best; }
+  function fmtHms(ms){ var s=Math.floor(ms/1000), h=Math.floor(s/3600), mi=Math.floor(s%3600/60), se=s%60, p=function(n){ return String(n).padStart(2,'0'); }; return (h?h+':':'')+p(mi)+':'+p(se); }
+  function fmtMin(ms){ var mi=Math.round(ms/60000); return Math.floor(mi/60)? Math.floor(mi/60)+' h '+String(mi%60).padStart(2,'0')+' min' : mi+' min'; }
+  function renderFocus(){
+    var m=readMap(FK), run=openSession(m), now=Date.now(), t0=new Date(), tot=0;
+    t0.setHours(0,0,0,0);
+    Object.keys(m).forEach(function(k){ var s=m[k]; if(s&&s.start>=t0.getTime()) tot+=(s.end==null?now:s.end)-s.start; });
+    $('focusTime').textContent=run?fmtHms(now-run.s.start):'00:00';
+    $('focusTime').classList.toggle('running',!!run);
+    $('focusMeta').textContent=(run?'Läuft seit '+hm(new Date(run.s.start))+'. ':'')+'Heute: '+(tot>0?fmtMin(tot):'noch keine Zeit');
+    $('focusStart').disabled=!!run; $('focusStop').disabled=!run;
+  }
+  $('focusStart').addEventListener('click',function(){
+    var m=readMap(FK); if(openSession(m)) return; var now=Date.now();
+    m['f'+now]={start:now,end:null,at:now}; writeMap(FK,m); renderFocus(); kick('focus');
+  });
+  $('focusStop').addEventListener('click',function(){
+    var m=readMap(FK), run=openSession(m); if(!run) return; var now=Date.now();
+    m[run.k]={start:run.s.start,end:now,at:now}; writeMap(FK,m); renderFocus(); kick('focus');
+  });
+  setInterval(function(){ if(openSession(readMap(FK))) renderFocus(); },1000);
+  renderHabits(); renderFocus();
+
+  // Health Connect (Wochenwerte aus data/healthconnect.json, erzeugt von tools/hc-sync.mjs)
+  if(D.healthconnect && D.healthconnect.wochen && D.healthconnect.wochen.length){
+    var HC=D.healthconnect;
+    var dmyH=function(iso){ return iso?String(iso).slice(0,10).split('-').reverse().join('.'):'–'; };
+    var nH=function(v,d){ return v==null?'–':Number(v).toFixed(d==null?1:d).replace('.',','); };
+    $('hcCard').hidden=false;
+    $('hcMeta').textContent=HC.exportLetzteAenderung?' · Export '+dmyH(HC.exportLetzteAenderung):'';
+    var hcb=$('hc'); hcb.textContent='';
+    var hcInfo=[
+      ['Letztes Gewicht', HC.letztesGewichtKg==null?'–':nH(HC.letztesGewichtKg)+' kg', 'Starfit, Stand '+dmyH(HC.letzterGewichtstag)],
+      ['Gewicht 7 Tage', HC.gewichtTrendKg==null?'–':(HC.gewichtTrendKg>0?'+':'')+nH(HC.gewichtTrendKg)+' kg', 'gegenüber der Vorwoche'],
+      ['Letzter Datenstand', dmyH(HC.datenstandTag), 'Health Connect']
+    ];
+    hcInfo.forEach(function(it){ var c=el('div','k'); c.appendChild(el('small',null,it[0])); c.appendChild(el('b',null,it[1])); c.appendChild(el('span','sub',it[2])); hcb.appendChild(c); });
+  }
+
+  // Gewicht & Ernährung (feste Werte aus data/koerper.json, Vorbild: Sport-Artefakt)  // Gewicht & Ernährung (feste Werte aus data/koerper.json, Vorbild: Sport-Artefakt)
+  if(D.koerper && D.koerper.gewicht && D.koerper.gewicht.length){
+    var K=D.koerper, P=K.phase||{};
+    var dmy2=function(iso){ return iso?iso.split('-').reverse().join('.'):'–'; };
+    var n2=function(v,d){ return v==null?'–':Number(v).toFixed(d==null?2:d).replace('.',','); };
+    var g=K.gewicht.slice().sort(function(a,b){ return a.datum<b.datum?-1:1; });
+    var last=g[g.length-1], prev=g[g.length-2];
+    var delta=prev?Math.round((last.kg-prev.kg)*100)/100:null;
+    var rest=P.zielKg!=null?Math.round((P.zielKg-last.kg)*100)/100:null;
+    $('bodyCard').hidden=false;
+    $('bodyMeta').textContent=(P.name||'')+(K.stand?' · Stand '+dmy2(K.stand):'');
+    var lead=$('bodyLead'); lead.textContent='';
+    lead.appendChild(document.createTextNode((P.name||'Phase')+' seit '+dmy2(P.start)+': Trendgewicht '));
+    lead.appendChild(el('b',null,n2(last.kg)+' kg'));
+    lead.appendChild(document.createTextNode(', noch '));
+    lead.appendChild(el('b',null,n2(rest)+' kg'));
+    lead.appendChild(document.createTextNode(' bis zum Ziel von '+n2(P.zielKg,0)+' kg.'));
+    var bi=[
+      ['Trendgewicht', n2(last.kg)+' kg', 'Stand '+dmy2(last.datum)],
+      ['Änderung zum Vorwert', delta==null?'–':(delta>0?'+':'')+n2(delta)+' kg', 'Korridor '+(P.korridor||'–'), delta==null?'':(delta>0.25?'warn':(delta>=0.1?'ok':''))],
+      ['Bis Zielgewicht '+n2(P.zielKg,0)+' kg', n2(rest)+' kg', 'Ziel ca. '+dmy2(P.ende)],
+      ['Tagesziel MacroFactor', P.kcal==null?'–':P.kcal.toLocaleString('de-DE')+' kcal', P.proteinG+' g P · '+P.fettG+' g F · '+P.khG+' g KH']
+    ];
+    var bb=$('body'); bb.textContent='';
+    bi.forEach(function(it){ var k=el('div','k'+(it[3]?' '+it[3]:'')); k.appendChild(el('small',null,it[0])); k.appendChild(el('b',null,it[1])); k.appendChild(el('span','sub',it[2])); bb.appendChild(k); });
+
+    // Liniendiagramm: Trendgewicht + gestrichelter Zielpfad (Start → Ziel)
+    (function(){
+      var narrow=window.matchMedia('(max-width:699px)').matches;
+      var NS='http://www.w3.org/2000/svg', W=narrow?380:720, H=narrow?230:220, ml=26, mr=34, mt=12, mb=22;
+      var t=function(iso){ return new Date(iso+'T12:00:00').getTime(); };
+      var x0=t(g[0].datum), x1=t(P.ende||last.datum);
+      var lo=Math.min.apply(null,g.map(function(r){ return r.kg; }).concat([P.startKg||99]))-0.5, hi=(P.zielKg||last.kg)+0.5;
+      var X=function(v){ return ml+(v-x0)/(x1-x0)*(W-ml-mr); }, Y=function(v){ return H-mb-(v-lo)/(hi-lo)*(H-mb-mt); };
+      var svg=document.createElementNS(NS,'svg'); svg.setAttribute('viewBox','0 0 '+W+' '+H); svg.setAttribute('role','img');
+      svg.setAttribute('aria-label','Trendgewicht von '+dmy2(g[0].datum)+' bis '+dmy2(last.datum)+', zuletzt '+n2(last.kg)+' kg; Zielpfad bis '+n2(P.zielKg,0)+' kg am '+dmy2(P.ende));
+      function mk(tag,a,txt){ var n=document.createElementNS(NS,tag); for(var k in a) n.setAttribute(k,a[k]); if(txt!=null) n.textContent=txt; svg.appendChild(n); return n; }
+      for(var v=Math.ceil(lo); v<=hi; v++){ mk('line',{x1:ml,x2:W-mr,y1:Y(v),y2:Y(v),'class':'grid'}); mk('text',{x:ml-6,y:Y(v)+3,'text-anchor':'end','class':'lbl'},String(v)); }
+      var d0=new Date(x0); d0.setDate(1); d0.setMonth(d0.getMonth()+1);
+      for(var d=new Date(d0); d.getTime()<=x1; d.setMonth(d.getMonth()+(narrow?3:2))){ mk('text',{x:X(d.getTime()),y:H-6,'text-anchor':'middle','class':'lbl'},String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getFullYear()).slice(2)); }
+      if(P.start && P.startKg!=null && P.ende && P.zielKg!=null) mk('line',{x1:X(t(P.start)),y1:Y(P.startKg),x2:X(t(P.ende)),y2:Y(P.zielKg),'class':'ref'});
+      mk('path',{d:g.map(function(r,i){ return (i?'L':'M')+X(t(r.datum)).toFixed(1)+' '+Y(r.kg).toFixed(1); }).join(' '),'class':'line'});
+      var tip=$('bodyTip'), sel=null;
+      g.forEach(function(r){
+        var c=mk('circle',{cx:X(t(r.datum)),cy:Y(r.kg),r:5,'class':'dot',tabindex:0});
+        var txt=dmy2(r.datum)+': '+n2(r.kg)+' kg'+(r.notiz?' · '+r.notiz:'');
+        var tt=document.createElementNS(NS,'title'); tt.textContent=txt; c.appendChild(tt);
+        var show=function(){ if(sel) sel.classList.remove('sel'); sel=c; c.classList.add('sel'); tip.textContent=txt; };
+        c.addEventListener('click',show); c.addEventListener('mouseenter',show); c.addEventListener('focus',show);
+      });
+      mk('text',{x:X(t(last.datum))+8,y:Y(last.kg)-8,'class':'val'},n2(last.kg));
+      $('bodyPathLbl').textContent='(gestrichelt: '+dmy2(P.start).slice(0,6)+' → '+n2(P.zielKg,0)+' kg am '+dmy2(P.ende)+')';
+      $('bodyChart').textContent=''; $('bodyChart').appendChild(svg);
+    })();
+
+    var ev=$('bodyEval'); ev.textContent='';
+    [['Nächste Bewertung',dmy2(P.naechsteBewertung)],['Bedingung',P.bedingung],['Zielrate',P.zielrate]].forEach(function(r){ if(!r[1]) return; ev.appendChild(el('dt',null,r[0])); ev.appendChild(el('dd',null,r[1])); });
+  }
+
+  // Fuß
+  var gen=new Date(D.generatedAt);
+  function renderFooter(){
+    var f=$('footer'); f.textContent='';
+    var stale = (Date.now()-gen.getTime()) > 26*3600e3;
+    var up=el('span',stale?'stale':null,(stale?'Veraltet! ':'')+'Aktualisiert '+WDs[gen.getDay()]+' '+dmy(gen)+' um '+hm(gen));
+    f.appendChild(up);
+    var worst='ok';
+    (D.sources||[]).forEach(function(s){
+      var sp=el('span','src'); var dot=el('span','dot '+(s.status==='ok'?'ok':s.status==='warn'?'warn':'crit'));
+      sp.appendChild(dot); sp.appendChild(document.createTextNode(s.name+(s.status==='ok'?'':' – '+(s.note||'nicht erreichbar'))));
+      f.appendChild(sp);
+      if(s.status!=='ok') worst = (s.status==='warn' && worst!=='crit')?'warn':'crit';
+    });
+    if(stale && worst==='ok') worst='warn';
+    $('orb').dataset.state=worst;
+    $('orb').setAttribute('aria-label', worst==='ok'?'Morgenlauf erfolgreich':'Morgenlauf mit Problemen');
+  }
+  renderFooter();
+
+  // Zeitstrahl + Jetzt (läuft live)
+  var evs=(D.events||[]).map(function(e){ return Object.assign({},e,{s:new Date(e.start),e:new Date(e.end)}); }).sort(function(a,b){return a.s-b.s;});
+  var CIRC=263.9;
+  function fmtLeft(ms){ var m=Math.max(0,Math.round(ms/6e4)); var h=Math.floor(m/60); return h? h+':'+String(m%60).padStart(2,'0') : m+'′'; }
+  function tick(){
+    var now=new Date(); var isToday = now.toDateString()===day.toDateString();
+    // Abend-Modus: ab 17 Uhr oder nach dem letzten Termin. Dann rückt "Morgen" nach oben.
+    var lastEnd = evs.length ? evs[evs.length-1].e : null;
+    var evening = isToday && (now.getHours()>=17 || (lastEnd && now>=lastEnd));
+    document.body.classList.toggle('evening', !!evening);
+    $('greeting').textContent = evening ? 'Guten Abend'+greetRest : greetBase;
+    // Laufender bzw. nächster Termin (steht nur oben in "Aktuell", nicht doppelt im Zeitstrahl)
+    var cur=null,nxt=null;
+    if(isToday){ evs.forEach(function(e){ if(now>=e.s&&now<e.e) cur=e; else if(now<e.s&&!nxt) nxt=e; }); }
+    else if(now<day){ nxt=evs[0]||null; }
+    var shown = cur || nxt;
+    // Zeitstrahl
+    var ul=$('timeline'); ul.textContent='';
+    var rest=evs.filter(function(e){ return e!==shown; });
+    if(!evs.length) ul.appendChild(el('p','empty','Heute keine Termine.'));
+    else if(!rest.length) ul.appendChild(el('p','empty','Keine weiteren Termine heute.'));
+    var markPlaced=false;
+    rest.forEach(function(e){
+      if(isToday && !markPlaced && now<e.s){ var m=el('div','nowmark'); m.setAttribute('aria-hidden','true'); var holder=el('li'); holder.style.cssText='padding:0;border:0;display:block;height:2px'; holder.appendChild(m); ul.appendChild(holder); markPlaced=true; }
+      var li=el('li'); if(isToday && now>=e.e) li.className='past'; else if(isToday && now>=e.s) li.className='current';
+      li.appendChild(el('span','time',hm(e.s)+'–'+hm(e.e)));
+      var ev=el('span','ev'); ev.appendChild(el('span','t-title',e.title));
+      if(e.who) ev.appendChild(el('span','muted',e.who));
+      if(e.location) ev.appendChild(el('span','muted',e.location));
+      if(e.kind) ev.appendChild(el('span','kind',e.kind));
+      li.appendChild(ev); ul.appendChild(li);
+    });
+    // Aktuell-Karte
+    var bar=$('ringBar');
+    if(cur){
+      $('nowLabel').textContent='Läuft gerade'; $('nowTitle').textContent=cur.title;
+      $('nowMeta').textContent=hm(cur.s)+'–'+hm(cur.e)+(cur.who?' · '+cur.who:'')+(cur.location?' · '+cur.location:'');
+      var p=(now-cur.s)/(cur.e-cur.s); bar.setAttribute('stroke-dashoffset',String(CIRC*(1-p)));
+      $('ringTxt').textContent=fmtLeft(cur.e-now); $('ringLbl').textContent='NOCH';
+    } else if(nxt){
+      $('nowLabel').textContent='Als Nächstes'; $('nowTitle').textContent=nxt.title;
+      $('nowMeta').textContent=hm(nxt.s)+'–'+hm(nxt.e)+(nxt.who?' · '+nxt.who:'')+(nxt.location?' · '+nxt.location:'');
+      var wait=nxt.s-now; bar.setAttribute('stroke-dashoffset',String(CIRC*Math.min(1,wait/(3*3600e3))));
+      $('ringTxt').textContent=fmtLeft(wait); $('ringLbl').textContent='BIS START';
+    } else {
+      $('nowLabel').textContent= isToday?'Feierabend':'Kein Termin'; $('nowTitle').textContent= isToday?'Für heute ist nichts mehr geplant':'Heute keine Termine';
+      $('nowMeta').textContent=''; bar.setAttribute('stroke-dashoffset','0'); $('ringTxt').textContent='✓'; $('ringLbl').textContent='FREI';
+    }
+    // Kein "Danach" mehr (steht im Zeitstrahl). Morgen-Hinweis, wenn heute nichts mehr folgt.
+    var after = shown ? evs[evs.indexOf(shown)+1] : null;
+    if(!after && tm.length){ var t=tm[0]; $('nextLine').textContent='Morgen: '+hm(new Date(t.start))+' '+t.title; }
+    else $('nextLine').textContent='';
+  }
+  tick(); setInterval(function(){ tick(); renderFooter(); }, 30000);
+
+  // Schnittstelle für die Live-Daten von Google (siehe unten): ersetzt Termine und zeigt Posteingang
+  window.JarvisLive = {
+    setEvents:function(today, tomorrow){
+      day=new Date(); day.setHours(12,0,0,0);
+      $('dateline').textContent = WD[day.getDay()]+', '+day.getDate()+'. '+day.toLocaleString('de-DE',{month:'long'})+' · KW '+isoWeek(day);
+      evs=today.map(function(e){ return Object.assign({},e,{s:new Date(e.start),e:new Date(e.end)}); }).sort(function(a,b){return a.s-b.s;});
+      tm=tomorrow; renderTomorrow(); tick(); renderHabits();
+    },
+    setMails:function(list, at){
+      var box=$('liveMails'); box.textContent=''; box.hidden=false;
+      var unread=list.filter(function(m){return m.unread;}).length;
+      // Nur zusammengefasst: Anzahl, ungelesen, Absender mit Anzahl (keine Betreffs)
+      var p=el('p','mail-sum');
+      if(!list.length) p.textContent='Posteingang: keine neuen Mails in 24 h · Stand '+hm(at);
+      else {
+        var by={}, order=[]; list.forEach(function(m){ var k=m.from||'?'; if(!by[k]){by[k]=0;order.push(k);} by[k]++; });
+        p.textContent='Posteingang: '+list.length+(list.length===1?' Mail':' Mails')+' in 24 h, '+unread+' ungelesen · '
+          +order.map(function(k){return by[k]>1?k+' ('+by[k]+')':k;}).join(', ')+' · Stand '+hm(at);
+      }
+      box.appendChild(p);
+      // Genauer: je Mail eine Zeile mit Absender, Uhrzeit, ungelesen-Marke und Link zum Öffnen in Gmail.
+      // Betreffs bleiben weg (wie bisher), nur die ersten 10 Mails.
+      if(list.length){
+        var ul=el('ul','mail-list');
+        list.slice(0,10).forEach(function(m){
+          var li=el('li');
+          li.appendChild(el('span','from',m.from||'?'));
+          if(m.unread) li.appendChild(el('span','unread-tag','neu'));
+          if(m.date) li.appendChild(el('span','muted',' · '+hm(m.date)));
+          if(m.threadId){
+            var a=el('a','',' öffnen ↗');
+            linkTo(a,'https://mail.google.com/mail/u/0/#inbox/'+m.threadId);
+            li.appendChild(a);
+          }
+          ul.appendChild(li);
+        });
+        if(list.length>10) ul.appendChild(el('li','muted','… und '+(list.length-10)+' weitere'));
+        box.appendChild(ul);
+      }
+      $('mailCount').textContent=(D.mails||[]).length+unread; $('bMails').textContent=((D.mails||[]).length+unread)||'';
+    },
+    clear:function(){ $('liveMails').hidden=true; }
+  };
+  document.dispatchEvent(new Event('jarvis-ready'));
+}
+</script>
+<script>
+/* Live-Daten von Google: Kalender und Gmail werden nur im Browser geladen (nur lesend), nie im Repo gespeichert.
+   Anmeldung über Google Identity Services. Der Zugang gilt ca. 1 Stunde, danach einmal "Neu verbinden" klicken. */
+(function(){
+  var CLIENT_ID='367940467320-ndrcper0ggv5t7mf7u7l8ea0p233nigl.apps.googleusercontent.com';
+  // drive.file: nur Dateien, die diese Seite selbst anlegt (hier: Jarvis-erledigt.json für die Häkchen)
+  var SCOPES='https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/drive.file';
+  var DRIVE='https://www.googleapis.com/auth/drive.file', SYNCFILE='Jarvis-erledigt.json';
+  var TKEY='jarvis-gtoken', USED='jarvis-google', HINT='jarvis-ghint';
+  var POLL=2*60e3;
+  var btn=document.getElementById('gBtn');
+  var token=null, client=null, timer=null, last=0, busy=false, calIds=null, driveOk=false;
+  var store={get:function(k){try{return localStorage.getItem(k);}catch(e){return null;}},
+             set:function(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}}};
+  function state(txt,cls){ btn.textContent=txt; btn.className=cls||''; }
+
+  // gespeicherten Zugang nur nutzen, solange er gültig ist
+  try{ var t=JSON.parse(store.get(TKEY)||'null'); if(t&&t.exp>Date.now()+60e3) token=t; else store.set(TKEY,null); }catch(e){}
+  driveOk=store.get('jarvis-gdrive')==='1';
+
+  function loadGis(){
+    return new Promise(function(ok,fail){
+      if(window.google&&google.accounts&&google.accounts.oauth2) return ok();
+      var s=document.createElement('script'); s.src='https://accounts.google.com/gsi/client'; s.async=true;
+      s.onload=function(){ok();}; s.onerror=function(){fail(new Error('Google-Skript nicht ladbar'));};
+      document.head.appendChild(s);
+    });
+  }
+  var connecting=0;
+  function connect(){
+    if(Date.now()-connecting<15e3) return; connecting=Date.now();
+    state('Verbinde …');
+    loadGis().then(function(){
+      if(!client) client=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,login_hint:store.get(HINT)||undefined,callback:function(r){
+        connecting=0;
+        if(r.error){ state('Google verbinden','err'); return; }
+        if(!google.accounts.oauth2.hasGrantedAllScopes(r,'https://www.googleapis.com/auth/calendar.readonly','https://www.googleapis.com/auth/gmail.readonly')){
+          state('Zugriff fehlt – neu verbinden','err'); return;
+        }
+        driveOk=google.accounts.oauth2.hasGrantedAllScopes(r,DRIVE); store.set('jarvis-gdrive',driveOk?'1':null);
+        token={v:r.access_token,exp:Date.now()+(Number(r.expires_in)||3600)*1000};
+        store.set(TKEY,JSON.stringify(token)); store.set(USED,'1');
+        refresh(true); rememberAccount();
+      },error_callback:function(){ connecting=0; state('Google verbinden','err'); }});
+      client.requestAccessToken({prompt:store.get(USED)?'':'consent'});
+    }).catch(function(){ state('Google nicht erreichbar','err'); });
+  }
+  // Konto merken: beim nächsten Login wählt Google es direkt aus (keine Kontoauswahl)
+  function rememberAccount(){
+    if(store.get(HINT)) return;
+    api('https://gmail.googleapis.com/gmail/v1/users/me/profile').then(function(p){ if(p.emailAddress) store.set(HINT,p.emailAddress); }).catch(function(){});
+  }
+  // Automatisch erneuern: Google erlaubt das Anmeldefenster nur nach einer Nutzeraktion.
+  // Darum erneuert der nächste Klick/Tipp auf der Seite den Zugang, wenn er abgelaufen ist oder bald abläuft.
+  function needsRenew(){ return store.get(USED) && (!token || token.exp-Date.now()<10*60e3); }
+  document.addEventListener('pointerup',function(ev){
+    if(ev.target===btn || !needsRenew()) return;
+    if(window.google&&google.accounts&&google.accounts.oauth2) connect();
+  },true);
+  document.addEventListener('keydown',function(ev){ if(ev.key==='Enter' && needsRenew() && window.google&&google.accounts&&google.accounts.oauth2) connect(); },true);
+  function expired(){ token=null; store.set(TKEY,null); state('Neu verbinden','err'); btn.title='Google-Zugang abgelaufen. Klicken zum Erneuern.'; }
+
+  function api(url){
+    if(!token||token.exp<Date.now()) return Promise.reject({expired:true});
+    return fetch(url,{headers:{Authorization:'Bearer '+token.v}}).then(function(r){
+      if(r.status===401) throw {expired:true};
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return r.json();
+    });
+  }
+
+  // Kalender: Hauptkalender + "Stundenplan", heute und morgen
+  function calendars(){
+    if(calIds) return Promise.resolve(calIds);
+    return api('https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader').then(function(r){
+      calIds=(r.items||[]).filter(function(c){return c.primary||/stundenplan/i.test(c.summary||'');})
+        .map(function(c){return {id:c.id,school:!c.primary};});
+      return calIds;
+    });
+  }
+  function mapEvent(e,school){
+    var m=/^(.*?)\s*\(([^)]+)\)\s*$/.exec(e.summary||'');
+    return {id:e.id,start:e.start.dateTime,end:e.end.dateTime,title:m?m[1]:(e.summary||'(ohne Titel)'),
+            who:m?m[2]:'',location:e.location||'',kind:school?'Schule':'Privat'};
+  }
+  function loadCalendar(){
+    var a=new Date(); a.setHours(0,0,0,0); var mid=new Date(a); mid.setDate(mid.getDate()+1); var b=new Date(a); b.setDate(b.getDate()+2);
+    return calendars().then(function(cs){
+      return Promise.all(cs.map(function(c){
+        var q='?singleEvents=true&orderBy=startTime&maxResults=100&timeMin='+encodeURIComponent(a.toISOString())+'&timeMax='+encodeURIComponent(b.toISOString());
+        return api('https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(c.id)+'/events'+q).then(function(r){
+          return (r.items||[]).filter(function(e){return e.status!=='cancelled'&&e.start&&e.start.dateTime;}).map(function(e){return mapEvent(e,c.school);});
+        });
+      }));
+    }).then(function(lists){
+      var all=[].concat.apply([],lists);
+      var today=all.filter(function(e){return new Date(e.start)<mid;});
+      var tomorrow=all.filter(function(e){return new Date(e.start)>=mid;}).sort(function(x,y){return new Date(x.start)-new Date(y.start);});
+      window.JarvisLive.setEvents(today,tomorrow);
+    });
+  }
+
+  // Gmail: Posteingang der letzten 24 h, ohne Werbung/Soziale Netzwerke; angezeigt wird nur eine Zusammenfassung
+  function loadMail(){
+    var q=encodeURIComponent('in:inbox newer_than:1d -category:promotions -category:social');
+    return api('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=20&q='+q).then(function(r){
+      return Promise.all((r.messages||[]).map(function(m){
+        return api('https://gmail.googleapis.com/gmail/v1/users/me/messages/'+m.id+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject');
+      }));
+    }).then(function(msgs){
+      var list=msgs.map(function(m){
+        var h={}; (m.payload&&m.payload.headers||[]).forEach(function(x){h[x.name.toLowerCase()]=x.value;});
+        var from=(h.from||'').replace(/\s*<[^>]*>\s*$/,'').replace(/^"|"$/g,'')||h.from||'';
+        return {threadId:m.threadId,from:from,subject:h.subject||'',date:new Date(Number(m.internalDate)),unread:(m.labelIds||[]).indexOf('UNREAD')>=0};
+      });
+      window.JarvisLive.setMails(list,new Date());
+    });
+  }
+
+  // Häkchen geräteübergreifend: Datei Jarvis-erledigt.json in Janeks Google Drive.
+  // Pro Aufgabe gilt der neuere Stand (Zeitpunkt "at"). Einträge älter als 30 Tage fallen weg.
+  var fileId=null, syncing=false, syncAgain=false, synced='';
+  function drive(url,opt){
+    if(!token||token.exp<Date.now()) return Promise.reject({expired:true});
+    opt=opt||{}; opt.headers=Object.assign({Authorization:'Bearer '+token.v},opt.headers||{});
+    return fetch(url,opt).then(function(r){
+      if(r.status===401) throw {expired:true};
+      if(!r.ok) throw new Error('Drive HTTP '+r.status);
+      return r.status===204?null:r.json();
+    });
+  }
+  function syncTasks(){
+    if(!window.JarvisTasks||!token||!driveOk) return Promise.resolve();
+    if(syncing){ syncAgain=true; return Promise.resolve(); }
+    syncing=true;
+    var find=fileId?Promise.resolve(fileId):drive('https://www.googleapis.com/drive/v3/files?spaces=drive&fields=files(id)&q='+encodeURIComponent("name='"+SYNCFILE+"' and trashed=false"))
+      .then(function(r){ fileId=(r.files&&r.files[0]&&r.files[0].id)||null; return fileId; });
+    return find.then(function(id){
+      return id?drive('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media').catch(function(){ return {}; }):{};
+    }).then(function(remote){
+      var tasks=(remote&&remote.tasks)||{}, local=window.JarvisTasks.local(), base={}, out={}, cut=Date.now()-30*864e5;
+      Object.keys(tasks).forEach(function(k){ var x=tasks[k]; if(x&&Number(x.at)>cut){ base[k]={done:!!x.done,at:Number(x.at)}; out[k]=base[k]; } });
+      Object.keys(local).forEach(function(k){ if(local[k].at && (!out[k]||local[k].at>out[k].at)) out[k]=local[k]; });
+      window.JarvisTasks.apply(out);
+      var body=JSON.stringify({version:1,hinweis:'Erledigt-Häkchen vom Jarvis-Dashboard',tasks:out});
+      if(fileId && JSON.stringify(base)===JSON.stringify(out)){ synced=body; return; }
+      if(fileId) return drive('https://www.googleapis.com/upload/drive/v3/files/'+fileId+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body:body}).then(function(){ synced=body; });
+      var b='jarvis'+Date.now();
+      var multi='--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:SYNCFILE,mimeType:'application/json'})
+        +'\r\n--'+b+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+b+'--';
+      return drive('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:multi})
+        .then(function(r){ fileId=r.id; synced=body; });
+    }).catch(function(e){ if(e&&e.expired) expired(); else console.warn('Häkchen-Abgleich fehlgeschlagen',e); })
+    .then(function(){ syncing=false; if(syncAgain){ syncAgain=false; return syncTasks(); } });
+  }
+  // Gewohnheiten und Fokus-Timer: je eine kleine JSON-Datei in Drive. Pro Eintrag gilt der neuere Stand ("at").
+  var jsonIds={}, jsonBusy={};
+  function syncSink(key){
+    var s=window.JarvisSinks&&window.JarvisSinks[key];
+    if(!s||!token||!driveOk) return Promise.resolve();
+    if(jsonBusy[key]){ jsonBusy[key]=2; return Promise.resolve(); }
+    jsonBusy[key]=1;
+    var name=s.file;
+    var find=(name in jsonIds)?Promise.resolve(jsonIds[name]):drive('https://www.googleapis.com/drive/v3/files?spaces=drive&fields=files(id)&q='+encodeURIComponent("name='"+name+"' and trashed=false"))
+      .then(function(r){ jsonIds[name]=(r.files&&r.files[0]&&r.files[0].id)||null; return jsonIds[name]; });
+    return find.then(function(id){
+      // Lesefehler nicht verschlucken: sonst würde eine leere Liste die Datei überschreiben.
+      return id?drive('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media'):{};
+    }).then(function(remote){
+      var rItems=(remote&&remote.items)||{}, local=s.local(), out={}, cut=Date.now()-s.keep*864e5;
+      Object.keys(rItems).forEach(function(k){ var x=rItems[k]; if(x&&Number(x.at)>cut) out[k]=x; });
+      Object.keys(local).forEach(function(k){ var x=local[k]; if(x&&Number(x.at)>cut&&(!out[k]||Number(x.at)>Number(out[k].at))) out[k]=x; });
+      s.apply(out);
+      if(jsonIds[name] && JSON.stringify(rItems)===JSON.stringify(out)) return;
+      var body=JSON.stringify({version:1,hinweis:'Jarvis-Daten, nur für das Dashboard',items:out});
+      if(jsonIds[name]) return drive('https://www.googleapis.com/upload/drive/v3/files/'+jsonIds[name]+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body:body});
+      var b='jarvis'+Date.now();
+      var multi='--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:name,mimeType:'application/json'})
+        +'\r\n--'+b+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+b+'--';
+      return drive('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:multi})
+        .then(function(r){ jsonIds[name]=r.id; });
+    }).catch(function(e){ if(e&&e.expired) expired(); else console.warn('Abgleich '+name+' fehlgeschlagen',e); })
+    .then(function(){ var again=jsonBusy[key]===2; jsonBusy[key]=0; if(again) return syncSink(key); });
+  }
+  function hookSinks(){
+    Object.keys(window.JarvisSinks||{}).forEach(function(k){
+      var t=null; window.JarvisSinks[k].onChange=function(){ clearTimeout(t); t=setTimeout(function(){ if(needsRenew()&&!token) return; syncSink(k); },800); };
+    });
+  }
+
+  var toggleTimer=null;
+  function hookTasks(){ if(window.JarvisTasks) window.JarvisTasks.onToggle=function(){ clearTimeout(toggleTimer); toggleTimer=setTimeout(function(){ if(needsRenew()&&!token) return; syncTasks(); },800); }; }
+
+  function refresh(force){
+    if(!window.JarvisLive||busy) return;
+    if(!token){ return; }
+    if(!force&&Date.now()-last<30e3) return;
+    busy=true; state('Lädt …','on');
+    syncTasks();
+    Object.keys(window.JarvisSinks||{}).forEach(function(k){ syncSink(k); });
+    Promise.all([loadCalendar(),loadMail()]).then(function(){
+      last=Date.now(); var d=new Date();
+      state('Live · '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),'on');
+      btn.title='Kalender und Gmail live. Klicken zum Neuladen.';
+    }).catch(function(e){
+      if(e&&e.expired) expired(); else { state('Fehler – erneut versuchen','err'); btn.title=String(e&&e.message||e); }
+    }).then(function(){ busy=false; });
+  }
+
+  btn.addEventListener('click',function(){ if(token) refresh(true); else connect(); });
+  function start(){
+    btn.hidden=false; hookTasks(); hookSinks();
+    if(token) refresh(true); else state(store.get(USED)?'Neu verbinden':'Google verbinden');
+    if(store.get(USED)) loadGis().catch(function(){});
+    if(!timer) timer=setInterval(function(){ if(document.visibilityState==='visible') refresh(); }, POLL);
+  }
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') refresh(); });
+  if(window.JarvisLive) start(); else document.addEventListener('jarvis-ready',start,{once:true});
+})();
+</script>
+</body>
+</html>
