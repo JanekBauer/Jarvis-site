@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis Diagramm</title>
+<meta name="claude:search" content="Architekturdiagramm von Jarvis als Editor: Gruppen wie Claude, Google, GitHub, GMX, Render, Cloudflare, Sport und Browser lassen sich verschachteln, auf- und zuklappen und verschieben. Zugeklappte Gruppen zeigen wie Funktionsbausteine, an welchem Kasten die Pfeile hängen. Abläufe Briefing, GMX, Sport und Seite, Kreisläufe der Daten.">
+<style>
+:root{
+  --bg:#f4f0fb; --ink:#262033; --mut:#6b6480; --card:#ffffff; --cardline:#d6cde9;
+  --c-claude:#f3e4f7; --c-goog:#dcefe5; --c-gh:#dfe6f8; --c-ext:#f8efcf; --c-pub:#d4eedf; --c-br:#e7e0f6; --c-sport:#f6e3d8; --c-apps:#fbeee6;
+  --f-briefing:#2f63c9; --f-gmx:#c96f1c; --f-sport:#23875a; --f-seite:#7d45c4; --pill:#ffffff;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#16131d; --ink:#ece8f6; --mut:#a8a1c2; --card:#221d2e; --cardline:#433b5c;
+    --c-claude:#35233d; --c-goog:#1d3a2f; --c-gh:#232e48; --c-ext:#3a3220; --c-pub:#1b3a2a; --c-br:#2d2742; --c-sport:#3c2a24; --c-apps:#46322a;
+    --f-briefing:#86a9ff; --f-gmx:#f2a65c; --f-sport:#63d39a; --f-seite:#be95f5; --pill:#221d2e;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#16131d; --ink:#ece8f6; --mut:#a8a1c2; --card:#221d2e; --cardline:#433b5c;
+  --c-claude:#35233d; --c-goog:#1d3a2f; --c-gh:#232e48; --c-ext:#3a3220; --c-pub:#1b3a2a; --c-br:#2d2742; --c-sport:#3c2a24; --c-apps:#46322a;
+  --f-briefing:#86a9ff; --f-gmx:#f2a65c; --f-sport:#63d39a; --f-seite:#be95f5; --pill:#221d2e;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.45}
+main{max-width:1140px;margin:0 auto;padding:16px 12px 36px}
+h1{font-size:1.4rem;margin:0 0 4px}
+h2{font-size:1.05rem;margin:22px 0 8px}
+.sub{color:var(--mut);font-size:.93rem;margin:0 0 12px}
+.flows{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.flows button,.loops button{font:inherit;cursor:pointer;border-radius:999px;border:1.5px solid var(--cardline);background:var(--card);color:var(--ink);padding:6px 12px;font-size:.9rem;display:inline-flex;align-items:center;gap:7px}
+.flows button[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.flows button:focus-visible,.loops button:focus-visible{outline:2px solid var(--f-briefing);outline-offset:2px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--mut)}
+.d-briefing{background:var(--f-briefing)}.d-gmx{background:var(--f-gmx)}.d-sport{background:var(--f-sport)}.d-seite{background:var(--f-seite)}
+.wrap{background:color-mix(in srgb,var(--card) 55%,transparent);border:1px solid var(--cardline);border-radius:16px;padding:8px}
+#dia{display:block;width:100%;min-width:880px;height:auto}
+.wrap{overflow-x:auto}
+#dia text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:var(--ink)}
+#dia .grp{stroke:none}
+.g-claude{fill:var(--c-claude)}.g-goog{fill:var(--c-goog)}.g-gh{fill:var(--c-gh)}.g-ext{fill:var(--c-ext)}.g-pub{fill:var(--c-pub)}.g-br{fill:var(--c-br)}.g-sport{fill:var(--c-sport)}.g-apps{fill:var(--c-apps)}
+#dia .gl{font:700 9.5px ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;letter-spacing:.08em;fill:var(--mut)}
+#dia .card{fill:var(--card);stroke:var(--cardline);stroke-width:1.2}
+#dia .user{stroke-width:1.6}
+#dia .nt{font-size:13px;font-weight:700}
+#dia .ns{font:10px ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;fill:var(--mut)}
+#dia .ct{font-size:10px;font-weight:700}
+#dia .cs{font:8.5px ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;fill:var(--mut)}
+#dia .ln{fill:none;stroke-width:1.7;stroke-linejoin:round}
+#dia .da{stroke-dasharray:5 4}
+.c-briefing .ln{stroke:var(--f-briefing)}.c-gmx .ln{stroke:var(--f-gmx)}.c-sport .ln{stroke:var(--f-sport)}.c-seite .ln{stroke:var(--f-seite)}
+#m-briefing path{fill:var(--f-briefing)}#m-gmx path{fill:var(--f-gmx)}#m-sport path{fill:var(--f-sport)}#m-seite path{fill:var(--f-seite)}
+#dia .lab rect{fill:var(--pill);stroke:var(--cardline);stroke-width:1}
+#dia .lab text{font:10px ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;fill:var(--ink)}
+#dia .edge,#dia .node,#dia .lab{transition:opacity .2s}
+#dia .dim{opacity:.1}
+#dia .hot .ln{stroke-width:2.6}
+@media (prefers-reduced-motion: reduce){#dia .edge,#dia .node,#dia .lab{transition:none}}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--mut);font-size:.85rem;margin-top:8px}
+.key i{display:inline-block;width:22px;border-top:2px solid var(--mut);vertical-align:middle;margin-right:6px}
+.key i.d{border-top-style:dashed}
+.loops{list-style:none;padding:0;margin:0;display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.loops button{width:100%;border-radius:12px;text-align:left;justify-content:flex-start;padding:9px 12px;line-height:1.35}
+.loops button[aria-pressed="true"]{border-color:var(--ink)}
+.loops b{font-weight:700;white-space:nowrap}
+#dia .node,#dia .edge,#dia .lab{cursor:pointer}
+#dia .hit{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke}
+#dia .edge:focus{outline:none}
+#dia .edge:focus-visible .ln{stroke-width:3.2}
+#dia .node:focus{outline:none}
+#dia .node:focus-visible .card,#dia .node.sel .card{stroke:var(--ink);stroke-width:2.2}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;padding:0 10px 10px;pointer-events:none}
+.sheet[hidden]{display:none}
+.sheet .in{pointer-events:auto;width:100%;max-width:680px;max-height:46vh;overflow:auto;background:var(--card);border:1px solid var(--cardline);border-radius:16px;padding:14px 16px 16px;box-shadow:0 10px 30px rgba(20,10,40,.25)}
+.sheet .top{display:flex;align-items:start;justify-content:space-between;gap:10px}
+.sheet h3{margin:0 0 6px;font-size:1.05rem}
+.sheet p{margin:0 0 8px}
+.sheet .x{font:inherit;border:1px solid var(--cardline);background:var(--bg);color:var(--ink);border-radius:999px;width:34px;height:34px;cursor:pointer;flex:none}
+.sheet .x:focus-visible{outline:2px solid var(--f-briefing);outline-offset:2px}
+.sheet .io{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:.9rem;color:var(--mut)}
+.sheet .io b{color:var(--ink);font-weight:600}
+.hint{font-size:.85rem;color:var(--mut);margin:8px 0 0}
+.note{margin-top:16px;font-size:.88rem;color:var(--mut)}
+#canvas{height:72vh;min-height:480px;max-height:900px;padding:0;overflow:hidden;touch-action:none;position:relative}
+#dia{width:100%;height:100%;min-width:0;cursor:grab;user-select:none;-webkit-user-select:none}
+#dia:active{cursor:grabbing}
+#dia .gd{fill:var(--cardline)}
+#dia .grp{stroke:none}
+#dia .grp.gsel{stroke:var(--f-briefing);stroke-width:2.4}
+#dia .grp.drop{stroke:var(--f-briefing);stroke-width:2.4;stroke-dasharray:6 4}
+#dia .ghit{fill:transparent}
+body.editing #dia .grpg,body.editing #dia .node{cursor:move}
+#dia .tg{cursor:pointer}
+#dia .tg rect{fill:var(--card);stroke:var(--cardline)}
+#dia .tg text{font:700 14px system-ui,sans-serif;fill:var(--ink)}
+#dia .tg:hover rect{stroke:var(--ink)}
+#dia .bb{stroke:var(--cardline);stroke-width:1.4}
+#dia .sep{stroke:var(--cardline);stroke-width:1}
+#dia .rw{font-size:12px;fill:var(--ink)}
+#dia .rx{font:10px ui-monospace,Menlo,Consolas,monospace;fill:var(--mut)}
+#dia .port{fill:var(--ink)}
+#dia .node.selected .card{stroke:var(--f-briefing);stroke-width:2.4}
+#dia .edge.esel .ln{stroke-width:3.2}
+#dia .he{fill:var(--card);stroke:var(--f-briefing);stroke-width:2;cursor:crosshair}
+#dia .hm{fill:var(--f-briefing);stroke:var(--card);stroke-width:1.5}
+#dia .rs{fill:var(--card);stroke:var(--f-briefing);stroke-width:2;cursor:nwse-resize}
+#dia .hl{cursor:crosshair}
+#dia .hl circle{fill:var(--f-briefing)}
+#dia .hl text{font:700 12px system-ui,sans-serif;fill:#fff}
+#dia .rb{fill:rgba(47,99,201,.08);stroke:var(--f-briefing);stroke-dasharray:4 3}
+#dia .ghost{fill:none;stroke:var(--f-briefing);stroke-width:2;stroke-dasharray:5 4}
+#dia .tgt{fill:none;stroke:var(--f-briefing);stroke-width:2.4}
+#dia .tip rect{fill:var(--ink);opacity:.85}
+#dia .tip text{font:10px ui-monospace,Menlo,Consolas,monospace;fill:var(--bg)}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}
+.bar.small{margin-top:12px}
+.bar button,.props button{font:inherit;font-size:.88rem;cursor:pointer;border-radius:10px;border:1.5px solid var(--cardline);background:var(--card);color:var(--ink);padding:6px 11px;min-height:36px}
+.bar button:disabled{opacity:.4;cursor:default}
+.bar button.pri[aria-pressed="true"]{background:var(--f-briefing);border-color:var(--f-briefing);color:#fff}
+.bar button:focus-visible,.props button:focus-visible{outline:2px solid var(--f-briefing);outline-offset:2px}
+.bar .sp{flex:1}
+.ed{display:none}
+body.editing .ed{display:inline-flex;flex-wrap:wrap;gap:6px}
+body.editing p.ed{display:block}
+.help{font-size:.84rem;color:var(--mut);margin:0 0 8px}
+.props{min-height:72px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;background:var(--card);border:1px solid var(--cardline);border-radius:12px;padding:8px 10px;margin:0 0 8px}
+.props[hidden]{display:none}
+.pf{display:flex;flex-direction:column;font-size:.78rem;color:var(--mut);gap:2px}
+.pf input,.pf select{font:inherit;font-size:.9rem;color:var(--ink);background:var(--bg);border:1px solid var(--cardline);border-radius:8px;padding:5px 8px;min-width:150px}
+.pn{font-size:.85rem;color:var(--mut)}
+.key b.pd{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ink);margin-right:6px;vertical-align:middle}
+#dia .vh{fill:var(--card);stroke:var(--f-briefing);stroke-width:1.6;cursor:move}
+</style>
+
+</head>
+<body>
+<main>
+  <h1>Jarvis Diagramm</h1>
+  <p class="sub">Tippe einen Ablauf, einen Kasten oder einen Pfeil an, dann leuchten nur seine Wege. Gruppen klappst du mit – und + zu und auf. Gestrichelt heißt lesen, durchgezogen heißt schreiben oder starten.</p>
+
+  <div class="flows" role="group" aria-label="Ablauf wählen">
+    <button type="button" id="f-alle" data-flow="alle" aria-pressed="true"><span class="dot"></span>Alle</button>
+    <button type="button" id="f-briefing" data-flow="briefing" aria-pressed="false"><span class="dot d-briefing"></span>Briefing</button>
+    <button type="button" id="f-gmx" data-flow="gmx" aria-pressed="false"><span class="dot d-gmx"></span>GMX</button>
+    <button type="button" id="f-sport" data-flow="sport" aria-pressed="false"><span class="dot d-sport"></span>Sport</button>
+    <button type="button" id="f-seite" data-flow="seite" aria-pressed="false"><span class="dot d-seite"></span>Seite</button>
+  </div>
+
+  <div class="bar" role="toolbar" aria-label="Diagramm bearbeiten">
+    <button type="button" id="bEdit" class="pri" aria-pressed="false">Bearbeiten</button>
+    <button type="button" id="bSave" title="Stand nach Drive speichern (überschreibt die Datei)">Speichern</button>
+    <span class="ed">
+      <button type="button" id="bUndo" title="Rückgängig (Strg+Z)" aria-label="Rückgängig">↶</button>
+      <button type="button" id="bRedo" title="Wiederholen (Strg+Y)" aria-label="Wiederholen">↷</button>
+      <button type="button" id="bAdd">+ Kasten</button>
+      <button type="button" id="bGroup" title="Strg+G">Gruppe bilden</button>
+      <button type="button" id="bUngroup" title="Strg+Umschalt+G">Gruppe auflösen</button>
+      <button type="button" id="bDel" title="Entf">Löschen</button>
+    </span>
+    <span class="sp"></span>
+    <button type="button" id="bOpen">Alle auf</button>
+    <button type="button" id="bClose">Alle zu</button>
+    <button type="button" id="bFit">Einpassen</button>
+  </div>
+  <div class="props" id="props" hidden></div>
+  <p class="help ed">Ziehen verschiebt, auch in einen Rahmen hinein oder heraus. Der Rahmen wächst mit. Strg-Klick oder Umschalt-Ziehen wählt mehrere. Doppelklick auf einen Pfeil setzt einen Knickpunkt, Doppelklick auf einen Knickpunkt entfernt ihn. Knickpunkte kannst du ziehen. Pfeil anklicken: Punkte an den Enden auf eine andere Seite, an eine andere Stelle der Seite (Reihenfolge) oder an einen anderen Kasten ziehen, das Quadrat in der Mitte verschiebt den Knick. Der Kreis mit → neben einem Kasten zieht einen neuen Pfeil. Strg+Z macht rückgängig.</p>
+
+  <div class="wrap" id="canvas"><svg id="dia" role="img" aria-label="Jarvis Diagramm: Claude, Google, GitHub, GMX, Render, Cloudflare, Sport und Browser mit ihren Verbindungen"></svg></div>
+  <p class="hint">Verschieben: Hintergrund ziehen. Zoomen: Strg und Mausrad oder zwei Finger.</p>
+  <div class="key"><span><i></i>schreibt oder startet</span><span><i class="d"></i>liest</span><span>Pfeil an beiden Enden: hin und zurück</span><span><b class="pd"></b>Anschluss an einer zugeklappten Gruppe</span></div>
+
+  <div class="bar small">
+    <button type="button" id="bReset">Zurücksetzen</button>
+    <span id="msg" class="pn" role="status"></span>
+  </div>
+
+  <h2>Kreisläufe: die sieben Abläufe</h2>
+  <p class="hint">Tippe einen Ablauf an, dann leuchten seine Pfeile. Jeder Ablauf gehört zu einem Tab oder zum Briefing.</p>
+  <ul class="loops">
+    <li><button type="button" id="l-heute" data-edges="e17 e18 e20 e21 e23 e24" aria-pressed="false"><span><b>Heute:</b> Termine, Aufgaben und Gewohnheiten landen auf der Startseite. Deine Häkchen gehen zurück an die Quelle.</span></button></li>
+    <li><button type="button" id="l-termine" data-edges="e3 e23 e24" aria-pressed="false"><span><b>Termine:</b> Die Seite liest den Kalender und zeigt ihn. Neue oder geänderte Termine gehen zurück in den Kalender.</span></button></li>
+    <li><button type="button" id="l-mail" data-edges="e4 e23 e24 e28 e29 e30" aria-pressed="false"><span><b>Mails:</b> Eine Mail wird einer Gruppe zugeordnet, gelöscht, als Spam markiert oder zur Aufgabe. Alle Gruppen und Kartenansichten gehören zu diesem Ablauf.</span></button></li>
+    <li><button type="button" id="l-sport" data-edges="e25 e26 e31 e15 e16 e33" aria-pressed="false"><span><b>Sport:</b> Hevy und Health Connect liefern Daten. Claude wertet sie aus, das Ergebnis kommt zurück auf die Seite.</span></button></li>
+    <li><button type="button" id="l-gewohnheiten" data-edges="e24 e23 e5 e3" aria-pressed="false"><span><b>Gewohnheiten:</b> Ein Häkchen wird gespeichert, zählt zu „4/4“ und steht im nächsten Briefing.</span></button></li>
+    <li><button type="button" id="l-aufgaben" data-edges="e24 e23 e5 e3 e1" aria-pressed="false"><span><b>Aufgaben:</b> Eine erledigte Aufgabe wird gespeichert und taucht unter „Wichtig heute“ nicht mehr auf.</span></button></li>
+    <li><button type="button" id="l-briefing" data-edges="e1 e3 e4 e5 e6 e7 e8 e9 e17 e18 e20" aria-pressed="false"><span><b>Briefing:</b> Der nächtliche Lauf liest Termine, Aufgaben und Mails, schreibt briefing.json, und der Heute-Tab zeigt es. Deine Häkchen fließen ins nächste Briefing.</span></button></li>
+  </ul>
+  <p class="note">Teilweise dargestellt: Die Pfeile für Termin-Rückschreiben in den Kalender, für Mail-Aktionen (löschen, Spam, Aufgabe) und für das Speichern der Häkchen in Drive fehlen noch im Bild. Die Karten beschreiben den Ablauf trotzdem.</p>
+</main>
+<div class="sheet" id="sheet" hidden>
+  <div class="in" role="dialog" aria-modal="false" aria-labelledby="sheetT">
+    <div class="top"><h3 id="sheetT"></h3><button type="button" class="x" id="sheetX" aria-label="Erklärung schließen">✕</button></div>
+    <p id="sheetP"></p>
+    <div class="io"><b id="sheetRL">Liest</b><span id="sheetR"></span><b id="sheetWL">Schreibt</b><span id="sheetW"></span></div>
+  </div>
+</div>
+<script>
+(function(){
+'use strict';
+var NS='http://www.w3.org/2000/svg', KEY='jarvis-diagramm-v5', GRID=10, PAD=12, HEAD=30, HEADB=30, ROW=20, STUB=16;
+var svg=document.getElementById('dia'), wrap=document.getElementById('canvas');
+  var INFO={
+    depot:['Depot-Tab','Dein Trading-Journal aus Trading 212: Signale, Orders, Stopps, Gebühren und Kurse. Die Seite zeigt nur an. Einträge machst du im Chat.','data/trading im Repo','nichts, Einträge schreibt Claude im Chat'],
+    fokus:['Fokus-Tab','Deine Gewohnheiten mit Häkchen und Serien. Fällig je nach Regel an Tagen mit Termin, an Wochentagen oder im Takt. Häkchen gleichen sich über Drive zwischen deinen Geräten ab.','Jarvis-gewohnheiten.json in Drive, data/gewohnheiten.json im Repo','Häkchen in Jarvis-gewohnheiten.json in Drive'],
+    swing:['Swing-Bot','Ein Bot, der werktags um 10 und 20 Uhr (Berlin) Kauf- und Verkaufs-Vorschläge prüft. Er liest nur dein Trading-212-Konto und legt Vorschläge ab. Er kauft und verkauft nie selbst.','Trading 212 (nur lesen), Kurse von Yahoo Finance','Vorschläge und Berichte in data/trading/bot im Repo, Karte „Jetzt handeln“ auf der Seite'],
+    t212:['Trading 212','Dein Broker. Der Swing-Bot liest darüber Konto, Positionen und ausgeführte Orders. Schreiben ist nicht freigeschaltet.','nichts','nichts'],
+    janek:['Janek','Du nutzt die Jarvis-Seite auf Handy und PC und schreibst Claude im Projekt-Chat. Von dir kommen Aufträge, Häkchen und Korrekturen.','die Seite, Claudes Briefing','Häkchen und Mail-Knöpfe auf der Seite, Aufträge an Claude'],
+    zeit:['Claude-Zeitplan','Drei geplante Claude-Aufgaben um 06:15, 12:15 und 18:15 Uhr. Sie starten die Briefing-Läufe in der Cloud, ohne dass du etwas tun musst.','nichts','startet die Claude-Läufe'],
+    claude:['Claude-Läufe','Claude in der Cloud ist der Kopf von Jarvis. Er sammelt, was heute wichtig ist, schreibt daraus das Briefing und bereitet Antworten vor. Er sendet nie Mails.','Kalender, Gmail, GMX über den Connector, Jarvis-gmx.json, Jarvis-erledigt.json und Jarvis-mail.json in Drive, Regeln und Vortag im Repo','data/briefing.json auf einen claude/-Branch, Gmail-Entwürfe direkt, GMX-Entwürfe über den Connector oder als Datei in Drive, startet deploy mit gmx-jetzt'],
+    kal:['Google Kalender','Hauptkalender und Kalender „Stundenplan“. Daraus kommen Termine, Prüfungen und die Gym-Tage für die Gewohnheiten.','nichts','Claude trägt nur auf deinen Wunsch etwas ein'],
+    gmail:['Gmail','Dein Google-Postfach. Claude sucht wichtige Mails, legt Antwort-Entwürfe an und markiert den Thread mit „KI-Entwurf“. GitHub-Mails bekommen ein Label und verlassen den Posteingang.','nichts','nichts, die Entwürfe legt Claude direkt an'],
+    drive:['Google Drive','Der Treffpunkt für Daten, die nicht ins Repo dürfen. Ordner „Jarvis“: Jarvis-gmx.json, Jarvis-erledigt/-mail/-gewohnheiten/-fokus.json, hevy_sportdaten.json, hc_kennzahlen.json und der Unterordner „GMX-Entwürfe“. Ordner „Health Connect“: das ZIP vom Handy.','wird gelesen von Claude, deploy und der Seite','wird beschrieben von deploy (GMX), der Seite (Häkchen) und dem PC und Handy (Sport)'],
+    repo:['Repo Jarvis (privat)','Das Gedächtnis auf GitHub: data/*.json, die Seite (site/), Skripte (tools/) und die Workflows. Bleibt privat, weil das Briefing im Klartext drin steht.','Branches von Claude, Werte von deploy','liefert die Daten an deploy und die Regeln an Claude'],
+    merge:['merge-claude.yml','Claude darf nur auf claude/-Branches pushen. Dieser Workflow übernimmt jeden davon nach main, prüft die Daten, löscht den Branch und startet deploy.','claude/-Branch','main im Repo, startet deploy'],
+    cron:['Zeitplan alle 2 Stunden','GitHub startet deploy alle 2 Stunden (Winter 6 bis 20 Uhr, Sommer 7 bis 21 Uhr). So bleiben GMX und Sportdaten auch ohne Claude frisch.','nichts','startet deploy'],
+    deploy:['deploy.yml','Das Herz der Automatik. Holt GMX, liest Sportdaten aus Drive, schreibt neue Werte ins Repo, prüft und verschlüsselt alles mit deinem Passwort und veröffentlicht die Seite.','Repo, GMX per IMAP, Drive (Sport, GMX-Entwürfe), die veröffentlichte Jarvis-site zum Vergleich','Jarvis-gmx.json in Drive, Entwürfe in GMX, Werte ins Repo, Seite nach Jarvis-site (nur bei Änderung)'],
+    gmx:['GMX-Postfach','Dein GMX-Postfach. Zwei Wege führen hinein, beide per IMAP: deploy liest die Mails der letzten 3 Tage und legt Entwürfe aus Drive ab. Der GMX-Connector lässt Claude direkt suchen, lesen und Entwürfe anlegen und liefert der Seite GMX live. Gesendet wird nie, das machst du in GMX selbst.','nichts','nichts'],
+    conn:['GMX-Connector (Render)','Ein kleiner MCP-Server beim kostenlosen Hoster Render (Frankfurt). Er macht GMX für Claude so nutzbar wie Gmail: Ordner, Suche, Mail lesen (bleibt ungelesen), Entwurf anlegen. Für Claude mit einem geheimen Schlüssel geschützt, für die Seite (/live) mit deinem Google-Login. Schläft nach 15 Minuten, der erste Aufruf dauert dann ca. 50 Sekunden. Senden geht von Render aus nicht und ist auch nicht gewollt.','Anfragen von Claude und der Seite, Mails aus GMX','Entwürfe in GMX, Antworten an Claude, GMX-Liste an die Seite'],
+    site:['Jarvis-site (öffentlich)','Das öffentliche Repo, das GitHub Pages ausliefert. Darin liegen nur die Seite und data.enc.json, die Daten sind verschlüsselt.','neue Version von deploy','liefert die Seite an deinen Browser'],
+    seite:['Jarvis-Seite','Dein Dashboard mit den Tabs Heute, Termine, Mails, Sport und Links. Es entschlüsselt die Daten mit deinem Passwort. Mit Google-Login lädt es Kalender, Gmail und GMX live und gleicht Häkchen über Drive zwischen deinen Geräten ab.','data.enc.json, Kalender, Gmail und GMX live, Drive-Dateien','Jarvis-erledigt/-mail/-gewohnheiten/-fokus.json in Drive, Knopf an den Worker'],
+    sonntag:['Sonntags-Coach','Geplante Claude-Aufgabe, jeden Sonntag um 18 Uhr. Sie prüft das Training der letzten vier Wochen nach den Regeln aus 05_Lernstand und 01_Trainingsplan und ändert Gewichte in Hevy nur innerhalb dieser Regeln. Größeres landet als Vorschlag auf der Seite.','Hevy über den Connector','Gewichte in Hevy, data/hevy-review.json im Repo'],
+    speicher:['Gerätespeicher','Jedes Gerät merkt sich selbst Passwort, Häkchen, Mail-Korrekturen, Google-Zugang und eine Offline-Kopie der Seite. Darum gleicht die Seite über Drive ab.','die Seite','die Seite'],
+    hc:['Health Connect','Sammelt auf dem Handy die Daten aus deinen Apps (Starfit, MacroFactor, Samsung, Telefon, Sleep Cycle, Strava) und legt täglich ein ZIP in Drive. deploy nutzt davon Gewicht (Starfit), Schritte und Training (Hevy).','die Apps auf dem Handy','Health Connect.zip in Drive'],
+    hevy:['Hevy','Deine Trainings-App. Hevy hängt nur über den Connector an Claude, es läuft kein PC mehr dafür. Der Morgenlauf liest neue Trainings, der Sonntags-Coach ändert Gewichte.','Claude über den Connector','Gewichte in Hevy (Sonntags-Coach, nur regelkonform)'],
+    e32:'Der Sonntags-Coach liest Hevy und ändert Gewichte direkt in Hevy, aber nur innerhalb der Regeln. Alles, was darüber hinausgeht, steht als Vorschlag auf der Seite.',
+    e33:'Die Sonntags-Aufgabe schreibt das Ergebnis nach data/hevy-review.json im Repo. Die Sport-Karte zeigt es.',
+  };
+  var STEP={
+    e1:'Um 06:15, 12:15 und 18:15 Uhr startet eine geplante Aufgabe einen Claude-Lauf in der Cloud.',
+    e2:'Du schreibst Claude im Projekt-Chat, zum Beispiel „Hak X ab“. Claude schickt dir morgens ein kurzes Briefing mit Link zur Seite.',
+    e3:'Claude liest Termine von heute und morgen, 14 Tage Ausblick und sucht im Stundenplan bis 8 Wochen voraus nach Arbeiten. Nur lesen.',
+    e4:'Claude liest die Mails der letzten 24 Stunden, legt für höchstens 3 wichtige Mails einen Antwort-Entwurf an und setzt „KI-Entwurf“ auf den Thread. GitHub-Mails bekommen ein Label und verlassen den Posteingang. Gesendet wird nie.',
+    e5:'Claude liest Jarvis-gmx.json (deine GMX-Mails), Jarvis-erledigt.json (Häkchen von der Seite) und Jarvis-mail.json (deine Mail-Knöpfe). Zurück schreibt Claude GMX-Antwort-Entwürfe als Datei in den Ordner „GMX-Entwürfe“.',
+    e6:'Claude schreibt data/briefing.json neu, auf deinen Wunsch auch Links, Gewicht oder Entwurfsregeln, und pusht auf einen Branch claude/….',
+    e7:'Claude liest das Briefing vom Vortag (offene Aufgaben), data/entwurf-regeln.md und die Anleitung CLAUDE.md.',
+    e8:'Der Push auf claude/… startet merge-claude.yml. Es merged den Branch nach main, prüft die Daten und löscht den Branch.',
+    e9:'Nach dem Merge startet merge-claude.yml die Veröffentlichung deploy.yml.',
+    e11:'GitHub startet deploy.yml alle 2 Stunden, im Winter von 6 bis 20 Uhr.',
+    e12:'deploy liest per IMAP Posteingang, Spam und eigene Ordner der letzten 3 Tage, dazu aus „Gesendet“ nur die Umschläge von 7 Tagen. Zurück legt deploy neue KI-Entwürfe in deinen GMX-Ordner „Entwürfe“ (höchstens 5 pro Lauf). Gesendet wird nie, es gibt keinen Sende-Weg.',
+    e15:'deploy liest hevy_sportdaten.json und das Health-Connect-ZIP aus Drive und rechnet daraus Kennzahlen. Außerdem holt es neue GMX-Entwürfe aus dem Ordner „GMX-Entwürfe“.',
+    e16:'Haben sich Sportwerte geändert, committet deploy fitness.json, healthconnect.json und koerper.json nach main.',
+    e17:'deploy holt sich zuerst den Stand von main: Briefing, Links, Sportwerte, Gewohnheiten und den Code der Seite.',
+    e18:'deploy pusht die fertige Seite mit verschlüsselten Daten auf den Branch gh-pages von Jarvis-site.',
+    e19:'Vor dem Push lädt deploy die veröffentlichte Version, entschlüsselt sie und vergleicht. Ist alles gleich, wird nicht gepusht.',
+    e20:'Dein Browser lädt die Seite und data.enc.json von GitHub Pages und entschlüsselt die Daten mit deinem Passwort.',
+    e21:'Die Seite merkt sich Passwort, Häkchen, Mail-Knöpfe und Google-Zugang im Gerät und hält eine Offline-Kopie bereit.',
+    e30:'Mit Google-Login fragt die Seite alle 2 Minuten den GMX-Connector (/live). Er prüft dein Google-Token, liest GMX und gibt nur Absender, Gruppe und Grund zurück, ohne Betreff und ohne Text. Nach einer Pause wacht Render erst auf (ca. 50 Sekunden), bis dahin zeigt die Seite den Stand von deploy.',
+    e23:'Mit Google-Login liest die Seite Kalender und Gmail live (nur lesen). In Drive liest und schreibt sie ihre Dateien Jarvis-erledigt, -mail, -gewohnheiten und -fokus.',
+    e24:'Du öffnest die Seite auf Handy oder PC, hakst Aufgaben ab, korrigierst Mails und drückst Knöpfe.',
+    e25:'Health Connect auf dem Handy legt den Export als „Health Connect.zip“ in den Drive-Ordner „Health Connect“.',
+    e26:'Der Morgenlauf liest über den Hevy-Connector die neuen Trainings seit dem letzten Stand.',
+    e28:'Claude ruft den GMX-Connector als eigenen Connector auf (Schlüssel im Kopf der Anfrage). So geht GMX direkt im Chat, ohne Umweg über Drive und deploy.',
+    e29:'Der Connector meldet sich per IMAP mit dem App-Passwort bei GMX an, liest Mails ohne sie als gelesen zu markieren und legt Entwürfe in den Ordner „Entwürfe“.',
+    e31:'Der Morgenlauf schreibt die neuen Trainings in hevy_sportdaten.json in Drive. drive-sync liest die Datei beim nächsten deploy, fitness.json entsteht und die Seite zeigt die Werte nach dem Bau.',
+  };
+var FLOWNAMES={briefing:'Briefing',gmx:'GMX',sport:'Sport',seite:'Seite'};
+var GCOLORS={claude:'Lila',goog:'Grün',gh:'Blau',ext:'Gelb',pub:'Mint',br:'Flieder',sport:'Orange',apps:'Apricot'};
+
+/* ---------- Startdaten ---------- */
+function B(id,parent,x,y,title,sub,kind){ return {id:id,parent:parent,kind:kind||'box',x:x,y:y,title:title,sub:sub||[]}; }
+function Gp(id,parent,title,cls){ return {id:id,parent:parent,kind:'group',x:0,y:0,w:180,h:80,title:title,cls:cls,collapsed:false}; }
+function Ed(id,flows,from,to,bi,da,label){ return {id:id,flows:flows.split(' '),from:from,to:to,bi:!!bi,da:!!da,label:label||''}; }
+var DEF={v:4,nodes:{},edges:[
+ Ed('e1','briefing','zeit','claude'),
+ Ed('e2','briefing','janek','claude',1,0,'Chat'),
+ Ed('e3','briefing','kal','claude',0,1,'liest'),
+ Ed('e4','briefing','claude','gmail',1,0,'Entwürfe'),
+ Ed('e5','briefing gmx','drive','claude',1,0,'Dateien'),
+ Ed('e6','briefing','claude','repo'),
+ Ed('e7','briefing','repo','claude',0,1),
+ Ed('e8','briefing','repo','merge',1),
+ Ed('e9','briefing','merge','deploy',0,0,'startet'),
+  Ed('e11','gmx seite','cron','deploy'),
+   Ed('e15','sport','drive','deploy',0,1,'Sport'),
+ Ed('e16','sport','deploy','repo',0,0,'Werte'),
+ Ed('e17','seite','repo','deploy',0,1),
+ Ed('e18','seite','deploy','site'),
+ Ed('e19','seite','site','deploy',0,1),
+ Ed('e20','seite','site','seite'),
+ Ed('e21','seite','seite','speicher',1),
+  Ed('e23','seite','seite','g_google',1,0,'Google-Login'),
+ Ed('e24','seite','janek','seite',0,0,'nutzt'),
+ Ed('e25','sport','hc','drive',0,0,'ZIP'),
+ Ed('e26','sport','hevy','claude',0,1,'Trainings'),
+ Ed('e31','sport','claude','drive',0,0,'hevy_sportdaten.json'),
+ Ed('e32','sport','sonntag','hevy',1,0,'Gewichte'),
+ Ed('e33','sport','sonntag','repo',0,0,'hevy-review.json'),
+ Ed('e28','gmx','claude','conn',1,0,'Connector'),
+ Ed('e29','gmx','conn','gmx',1,0,'IMAP'),
+ Ed('e30','gmx seite','seite','conn',1,0,'live'),
+ Ed('e34','seite','seite','conn',0,0,'Knopf'),
+ Ed('e35','seite','conn','deploy',0,0,'startet'),
+ Ed('e40','seite','janek','depot',0,0,'nutzt'),
+ Ed('e41','seite','janek','fokus',0,0,'nutzt'),
+ Ed('e42','seite','repo','depot',0,1,'liest'),
+ Ed('e43','seite','fokus','drive',1,0,'Häkchen'),
+ Ed('e44','seite','t212','swing',0,1,'liest'),
+ Ed('e45','seite','cron','swing',0,0,'startet'),
+ Ed('e46','seite','swing','repo',0,0,'Vorschläge')
+]};
+[
+ B('janek',null,1180,300,'Janek',[],'circle'),
+ Gp('g_ein',null,'EINGABE','gh'),
+ Gp('g_ver',null,'VERARBEITUNG','goog'),
+ Gp('g_aus',null,'AUSGABE','sport'),
+ Gp('g_claude','g_ver','CLAUDE','claude'),
+ B('zeit','g_claude',480,40,'Claude-Zeitplan',['06:15·12:15·18:15']),
+ B('sonntag','g_claude',480,120,'Sonntags-Coach',['So 18:00 · ändert Gewichte']),
+ B('claude','g_claude',660,40,'Claude-Läufe',['Cloud, Connectoren']),
+ Gp('g_google','g_ein','GOOGLE','goog'),
+ B('kal','g_google',260,180,'Kalender',['Haupt + Stundenplan']),
+ B('gmail','g_google',260,240,'Gmail',['Mails, Entwürfe']),
+ B('drive','g_google',260,300,'Google Drive',['Jarvis, GMX-Entwürfe','+ Health Connect']),
+ Gp('g_gmx','g_ein','GMX','ext'),
+ B('gmx','g_gmx',260,440,'GMX-Postfach',['lesen + Entwürfe']),
+ Gp('g_render','g_ver','RENDER','ext'),
+ B('conn','g_render',520,440,'GMX-Connector',['MCP + /live']),
+ Gp('g_sport','g_ein','SPORT','sport'),
+ B('hc','g_sport',40,300,'Health Connect',['Handy-Export (ZIP)']),
+ Gp('g_apps','g_sport','APPS IN HEALTH CONNECT','apps'),
+ B('a1','g_apps',40,390,'Starfit',['Gewicht'],'chip'),
+ B('a2','g_apps',120,390,'MacroFactor',['Ernährung'],'chip'),
+ B('a3','g_apps',40,430,'Samsung',['Blutdruck'],'chip'),
+ B('a4','g_apps',120,430,'Telefon',['Schritte'],'chip'),
+ B('a5','g_apps',40,470,'Sleep Cycle',['Schlaf'],'chip'),
+ B('a6','g_apps',120,470,'Strava',['Training'],'chip'),
+ B('hevy','g_sport',40,620,'Hevy',['Connector, kein PC']),
+ Gp('g_gh','g_ver','GITHUB','gh'),
+ Gp('g_priv','g_gh','JARVIS · PRIVAT','claude'),
+ B('repo','g_priv',780,180,'Repo Jarvis',['privat · main']),
+ B('merge','g_priv',780,240,'merge-claude',['claude/… → main']),
+ B('deploy','g_priv',780,300,'deploy.yml',['GitHub Actions','baut, verschlüsselt']),
+ B('cron','g_gh',780,420,'Zeitplan',['alle 2 Stunden']),
+ Gp('g_pub','g_gh','ÖFFENTLICH','pub'),
+ B('site','g_pub',780,530,'Jarvis-site',['GitHub Pages']),
+ Gp('g_br','g_aus','BROWSER','br'),
+ B('seite','g_br',800,760,'Jarvis-Seite',['Tabs, GMX live']),
+ B('speicher','g_br',800,840,'Gerätespeicher',['Passwort, Offline']),
+ B('depot',null,1320,180,'Depot-Tab',['Trading-Journal, Kurse']),
+ B('fokus',null,1320,260,'Fokus-Tab',['Gewohnheiten, Serien']),
+ B('swing',null,1500,180,'Swing-Bot',['werktags 10 + 20 Uhr']),
+ Gp('g_ext',null,'EXTERN','ext'),
+ B('t212','g_ext',1500,260,'Trading 212',['Konto, nur lesen'])
+].forEach(function(n){ DEF.nodes[n.id]=n; });
+
+/* ---------- Zustand ---------- */
+function hashStr(x){ var h=5381; for(var i=0;i<x.length;i++) h=((h<<5)+h+x.charCodeAt(i))|0; return String(h); }
+var DEFH=hashStr(JSON.stringify(DEF));
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function load(){ try{ var s=localStorage.getItem(KEY); if(!s) return null; var m=JSON.parse(s); if(valid(m)) return m.defh===DEFH?m:migrate(m); }catch(e){} return null; }
+// Gespeicherter Stand eines älteren Diagramms: Positionen und eigene Teile bleiben, Inhalte kommen aus DEF
+function migrate(m){
+  var base=clone(DEF);
+  Object.keys(base.nodes).forEach(function(k){
+    var o=m.nodes&&m.nodes[k]; if(!o) return;
+    var n=base.nodes[k];
+    if(o.x!=null) n.x=o.x; if(o.y!=null) n.y=o.y;
+    if(isGroupDef(n)&&o.collapsed!=null) n.collapsed=o.collapsed;
+    if(o.parent!==undefined&&(o.parent===null||base.nodes[o.parent])) n.parent=o.parent;
+  });
+  Object.keys(m.nodes||{}).forEach(function(k){ if(!base.nodes[k]&&k.length>=8) base.nodes[k]=m.nodes[k]; });
+  var byId={}; base.edges.forEach(function(e,i){ byId[e.id]=i; });
+  (m.edges||[]).forEach(function(e){
+    if(byId[e.id]!=null){ var d=base.edges[byId[e.id]]; if(d.from===e.from&&d.to===e.to) base.edges[byId[e.id]]=e; }
+    else if(String(e.id).length>=8) base.edges.push(e);
+  });
+  base.v=4; base.defh=DEFH;
+  return base;
+}
+function isGroupDef(n){ return n&&n.kind==='group'; }
+function valid(m){ return m&&m.v===4&&m.nodes&&typeof m.nodes==='object'&&Array.isArray(m.edges); }
+function save(){ syncView(); try{ localStorage.setItem(KEY,JSON.stringify(Object.assign({defh:DEFH},M))); localStorage.setItem(KEY+'-at',String(Date.now())); }catch(e){} if(window.JarvisDiagramSave) window.JarvisDiagramSave(M); }
+var M=load()||clone(DEF);
+var H=[], F=[];
+var editing=false, sel={}, esel=null, HL=null, st=null, V={x:0,y:0,k:1}, lastClick=null, live=null;
+
+function N(id){ return M.nodes[id]; }
+function isG(n){ return n&&n.kind==='group'; }
+function kids(id){ var r=[]; for(var k in M.nodes){ if((M.nodes[k].parent||null)===(id||null)) r.push(M.nodes[k]); } return r; }
+function anc(id){ var r=[], n=N(id), guard=0; while(n&&n.parent&&guard++<50){ r.push(n.parent); n=N(n.parent); } return r; }
+function inSub(id,root){ return id===root||anc(id).indexOf(root)>=0; }
+function sub(root){ var r=[]; for(var k in M.nodes) if(inSub(k,root)) r.push(k); return r; }
+function snapv(v){ return Math.round(v/GRID)*GRID; }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function sanitize(){
+  for(var k in M.nodes){ var n=M.nodes[k]; n.id=k; if(n.parent&&!M.nodes[n.parent]) n.parent=null; if(n.parent&&anc(k).indexOf(k)>=0) n.parent=null; }
+  M.edges=M.edges.filter(function(e){ return M.nodes[e.from]&&M.nodes[e.to]&&e.from!==e.to; });
+  for(var s in sel) if(!M.nodes[s]) delete sel[s];
+  if(esel&&!M.edges.some(function(e){ return e.id===esel; })) esel=null;
+}
+sanitize();
+// Pfeil-Layout je Ansicht: "zu" = alle Gruppen zugeklappt, sonst "auf". M.cv = Ansicht, zu der die Pfeile gerade gehören.
+var LAYF=['fs','ts','fp','tp','mid','via'];
+function viewKey(){ var gs=Object.keys(M.nodes).filter(function(k){ return isG(N(k)); }); return gs.length&&gs.every(function(k){ return N(k).collapsed; })?'zu':'auf'; }
+function syncView(){
+  var k=viewKey();
+  if(M.cv===undefined){ M.cv=k; return; }
+  if(k===M.cv) return;
+  M.lay=M.lay||{};
+  var o={}; M.edges.forEach(function(e){ var x={}; LAYF.forEach(function(f){ if(e[f]!==undefined) x[f]=e[f]; }); if(Object.keys(x).length) o[e.id]=x; });
+  M.lay[M.cv]=o;
+  var n=M.lay[k]||{};
+  M.edges.forEach(function(e){ LAYF.forEach(function(f){ delete e[f]; }); if(n[e.id]) Object.assign(e,JSON.parse(JSON.stringify(n[e.id]))); });
+  M.cv=k;
+}
+function snap(){ syncView(); H.push(JSON.stringify(M)); if(H.length>200) H.shift(); F=[]; ui(); }
+function changed(){ sanitize(); save(); render(); panel(); ui(); }
+function undo(){ if(!H.length) return; F.push(JSON.stringify(M)); M=JSON.parse(H.pop()); changed(); }
+function redo(){ if(!F.length) return; H.push(JSON.stringify(M)); M=JSON.parse(F.pop()); changed(); }
+
+/* ---------- Text messen ---------- */
+var ctx=document.createElement('canvas').getContext('2d');
+var SANS='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', MONO='ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace';
+var FT='700 13px '+SANS, FS='10px '+MONO, FR='12px '+SANS, FL='10px '+MONO, FG='700 9.5px '+MONO;
+var twc={};
+function tw(s,f){ var k=f+'|'+s; if(twc[k]==null){ ctx.font=f; twc[k]=ctx.measureText(String(s||'')).width; } return twc[k]; }
+function fitT(t,f,w){ t=String(t||''); if(tw(t,f)<=w) return t; while(t.length>1&&tw(t+'…',f)>w) t=t.slice(0,-1); return t+'…'; }
+function leafSize(n){
+  if(n.kind==='circle') return {w:60,h:60};
+  if(n.kind==='chip') return {w:70,h:30};
+  var subs=(n.sub||[]).filter(function(s){ return s; }), w=tw(n.title,FT);
+  subs.forEach(function(s){ w=Math.max(w,tw(s,FS)); });
+  var base={w:Math.max(140,Math.ceil((w+24)/GRID)*GRID), h:Math.max(40,Math.ceil((26+13*subs.length)/GRID)*GRID)};
+  if(n.lw) base.w=n.lw; if(n.lh) base.h=n.lh;
+  return base;
+}
+
+/* ---------- Sichtbarkeit, Gruppen, Größen ---------- */
+function vis(id){ var ch=[id].concat(anc(id)).reverse(); for(var i=0;i<ch.length;i++){ var n=N(ch[i]); if(isG(n)&&n.collapsed) return ch[i]; } return id; }
+function rowChild(id,block){ var cur=id, guard=0; while(cur&&guard++<50){ var n=N(cur); if(!n) return null; if(n.parent===block) return cur; cur=n.parent; } return null; }
+function geo(excl,EXT){
+  excl=excl||{}; EXT=EXT||{};
+  var R={}, blocks={}, E=[];
+  M.edges.forEach(function(e){ var A=vis(e.from), Bv=vis(e.to); if(A!==Bv) E.push({e:e,A:A,B:Bv}); });
+  for(var k in M.nodes){ var n=M.nodes[k]; if(isG(n)&&n.collapsed&&vis(k)===k){
+    var rows=[], seen={}, cnt=kids(k).length, headPort=false;
+    E.forEach(function(x){ [[x.A,x.e.from],[x.B,x.e.to]].forEach(function(p){ if(p[0]!==k) return; if(p[1]===k){ headPort=true; return; } var c=rowChild(p[1],k); if(c&&!seen[c]){ seen[c]=1; rows.push(c); } }); });
+    rows.sort(function(a,b){ return (N(a).y||0)-(N(b).y||0)||(N(a).x||0)-(N(b).x||0); });
+    var w=Math.max(170,tw(n.title,FT)+60); rows.forEach(function(r){ w=Math.max(w,tw(N(r).title,FR)+40); });
+    w=Math.ceil(w/GRID)*GRID;
+    var maxW=n.w||w, maxH=n.h||1e9; w=Math.min(w,maxW);
+    var extra=cnt-rows.length, avail=maxH-HEADB-6, rh=ROW, showX=extra>0;
+    if(rows.length*ROW+(showX?ROW:0)>avail) showX=false;
+    if(rows.length*ROW>avail&&rows.length) rh=Math.max(12,Math.floor(avail/rows.length));
+    var h=HEADB+rows.length*rh+(showX?ROW:0)+(rows.length||showX?6:0);
+    h=Math.min(Math.max(40,Math.ceil(h/GRID)*GRID),maxH);
+    blocks[k]={rows:rows,extra:showX?extra:0,w:w,h:h,rh:rh};
+  } }
+  function rect(id){
+    if(R[id]) return R[id];
+    var n=N(id), r;
+    if(!isG(n)){ var s=leafSize(n); r={x:n.x,y:n.y,w:s.w,h:s.h}; }
+    else if(n.collapsed){ var b=blocks[id]||{w:170,h:40}; r={x:n.x,y:n.y,w:b.w,h:b.h}; }
+    else{
+      var ch=kids(id).filter(function(c){ return !excl[c.id]; });
+      if(!ch.length) r={x:n.x,y:n.y,w:n.w||180,h:n.h||80,empty:true};
+      else{
+        var x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
+        ch.forEach(function(c){ var q=rect(c.id); x1=Math.min(x1,q.x); y1=Math.min(y1,q.y); x2=Math.max(x2,q.x+q.w); y2=Math.max(y2,q.y+q.h); });
+        var lw=tw(n.title,FG)+n.title.length*0.76+52;
+        r={x:x1-PAD,y:y1-HEAD,w:Math.max(x2-x1+2*PAD,lw),h:y2-y1+HEAD+PAD};
+        var X=EXT[id];
+        if(X){ var nx=Math.min(r.x,X.x1), ny=Math.min(r.y,X.y1), mx=Math.max(r.x+r.w,X.x2), my=Math.max(r.y+r.h,X.y2); r={x:nx,y:ny,w:mx-nx,h:my-ny}; }
+      }
+    }
+    R[id]=r; return r;
+  }
+  for(var id in M.nodes) if(vis(id)===id||isG(N(id))) rect(id);
+  return {R:R,blocks:blocks,E:E,rect:rect};
+}
+
+/* ---------- Pfeile führen ---------- */
+var DIR={l:[-1,0],r:[1,0],t:[0,-1],b:[0,1]};
+function ctr(r){ return {x:r.x+r.w/2,y:r.y+r.h/2}; }
+function autoSide(r,o){
+  var a=ctr(r), b=ctr(o), dx=b.x-a.x, dy=b.y-a.y, gx=Math.abs(dx)-(r.w+o.w)/2, gy=Math.abs(dy)-(r.h+o.h)/2;
+  if(gx>=gy) return dx>=0?'r':'l';
+  return dy>=0?'b':'t';
+}
+function nearestSide(r,p){
+  var d={l:Math.abs(p.x-r.x),r:Math.abs(r.x+r.w-p.x),t:Math.abs(p.y-r.y),b:Math.abs(r.y+r.h-p.y)}, best='r';
+  Object.keys(d).forEach(function(k){ if(d[k]<d[best]) best=k; }); return best;
+}
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function simplify(p){
+  var q=[];
+  p.forEach(function(pt){ var l=q[q.length-1]; if(l&&Math.abs(l[0]-pt[0])<0.01&&Math.abs(l[1]-pt[1])<0.01) return; q.push(pt); });
+  var r=[q[0]];
+  for(var i=1;i<q.length-1;i++){ var a=r[r.length-1], b=q[i], c=q[i+1]; if((Math.abs(a[0]-b[0])<0.01&&Math.abs(b[0]-c[0])<0.01)||(Math.abs(a[1]-b[1])<0.01&&Math.abs(b[1]-c[1])<0.01)) continue; r.push(b); }
+  if(q.length>1) r.push(q[q.length-1]); return r;
+}
+function route(p0,s0,p1,s1,off){
+  var d0=DIR[s0], d1=DIR[s1], a=[p0[0]+d0[0]*STUB,p0[1]+d0[1]*STUB], b=[p1[0]+d1[0]*STUB,p1[1]+d1[1]*STUB];
+  var h0=d0[0]!==0, h1=d1[0]!==0, ax=h0?0:1, mid=null;
+  off=off||0;
+  if(h0===h1){
+    var i=h0?0:1, j=1-i, lo=-1e9, hi=1e9;
+    if(d0[i]>0) lo=Math.max(lo,a[i]); else hi=Math.min(hi,a[i]);
+    if(d1[i]>0) lo=Math.max(lo,b[i]); else hi=Math.min(hi,b[i]);
+    if(lo<=hi){
+      var def=clamp((a[i]+b[i])/2,lo,hi), m=clamp(def+off,lo,hi), q1=[0,0], q2=[0,0];
+      q1[i]=m; q1[j]=a[j]; q2[i]=m; q2[j]=b[j];
+      mid={axis:i,def:def,v:m};
+      return {pts:simplify([p0,a,q1,q2,b,p1]),mid:mid};
+    }
+    var def2=(a[j]+b[j])/2, m2=def2+off, r1=[0,0], r2=[0,0];
+    r1[i]=a[i]; r1[j]=m2; r2[i]=b[i]; r2[j]=m2;
+    return {pts:simplify([p0,a,r1,r2,b,p1]),mid:{axis:j,def:def2,v:m2}};
+  }
+  // senkrecht zueinander: wenn möglich ein Knick
+  var c=h0?[p1[0],p0[1]]:[p0[0],p1[1]];
+  var ok0=h0?(c[0]-p0[0])*d0[0]>8:(c[1]-p0[1])*d0[1]>8;
+  var ok1=h1?(c[0]-p1[0])*d1[0]>8:(c[1]-p1[1])*d1[1]>8;
+  if(ok0&&ok1&&!off) return {pts:simplify([p0,c,p1]),mid:{axis:h0?0:1,def:0,v:0,corner:true}};
+  // sonst mit Zwischenstück
+  if(h0){ var dx=(a[0]+b[0])/2+off; return {pts:simplify([p0,a,[dx,a[1]],[dx,b[1]],b,p1]),mid:{axis:0,def:(a[0]+b[0])/2,v:dx}}; }
+  var dy=(a[1]+b[1])/2+off; return {pts:simplify([p0,a,[a[0],dy],[b[0],dy],b,p1]),mid:{axis:1,def:(a[1]+b[1])/2,v:dy}};
+}
+function obstacles(g){
+  var r=[]; Object.keys(g.R).forEach(function(k){ var n=N(k); if(vis(k)!==k) return; if(isG(n)&&!n.collapsed) return; r.push({id:k,r:g.R[k]}); }); return r;
+}
+function hits(pts,obs,skipA,skipB){
+  var c=0;
+  for(var o=0;o<obs.length;o++){
+    var ob=obs[o]; if(ob.id===skipA||ob.id===skipB) continue; var r=ob.r, x1=r.x+2,x2=r.x+r.w-2,y1=r.y+2,y2=r.y+r.h-2;
+    for(var i=0;i<pts.length-1;i++){
+      var p=pts[i],q=pts[i+1];
+      if(p[1]===q[1]){ if(p[1]>y1&&p[1]<y2&&Math.max(Math.min(p[0],q[0]),x1)<Math.min(Math.max(p[0],q[0]),x2)){ c++; break; } }
+      else if(p[0]===q[0]){ if(p[0]>x1&&p[0]<x2&&Math.max(Math.min(p[1],q[1]),y1)<Math.min(Math.max(p[1],q[1]),y2)){ c++; break; } }
+    }
+  }
+  return c;
+}
+function clampOff(mp,r,s){
+  var hz=(s==='l'||s==='r'), len=hz?r.h:r.w, m=Math.max(0,Math.floor((len/2-8)/10)*10);
+  return clamp(Math.round(mp/10)*10,-m,m);
+}
+function portPt(en,s){
+  var r=en.r;
+  if(en.kind==='box'){ var c=ctr(r), o=en.mp!=null?clampOff(en.mp,r,s):0; return (s==='l'||s==='r')?[s==='l'?r.x:r.x+r.w,Math.round(c.y)+o]:[Math.round(c.x)+o,s==='t'?r.y:r.y+r.h]; }
+  var y=en.kind==='head'?r.y+15:r.y+HEADB+en.row*en.rh+en.rh/2; return [s==='l'?r.x:r.x+r.w,y];
+}
+var OFFS=[0,20,-20,40,-40,60,-60,100,-100,140,-140];
+function choose(e,ends,g){
+  var obs=LOBS, A=ends[0], Bn=ends[1];
+  function cands(en){ if(en.kind==='box') return en.ov?[en.ov]:['r','l','b','t']; return (en.ov==='l'||en.ov==='r')?[en.ov]:['l','r']; }
+  var best=null, ca=cands(A), cb=cands(Bn), offs=(e.mid!=null&&!(e.via&&e.via.length))?[e.mid]:OFFS;
+  ca.forEach(function(sa){ cb.forEach(function(sb){
+    var pa=portPt(A,sa), pb=portPt(Bn,sb);
+    offs.forEach(function(off){
+      var rt=route(pa,sa,pb,sb,off), len=0;
+      for(var i=0;i<rt.pts.length-1;i++) len+=Math.abs(rt.pts[i+1][0]-rt.pts[i][0])+Math.abs(rt.pts[i+1][1]-rt.pts[i][1]);
+      var cost=len+3000*hits(rt.pts,obs,A.v,Bn.v)+30*(rt.pts.length-2)+Math.abs(off)*0.5;
+      if(!best||cost<best.c) best={c:cost,sa:sa,sb:sb,off:off};
+    });
+  }); });
+  A.side=best.sa; Bn.side=best.sb; ends.off0=best.off;
+}
+var LOBS=[];
+function viaPath(a,b,via){
+  var d0=DIR[a.side], d1=DIR[b.side];
+  var an=[a.p,[a.p[0]+d0[0]*STUB,a.p[1]+d0[1]*STUB]].concat(via.map(function(v){ return v.slice(); })).concat([[b.p[0]+d1[0]*STUB,b.p[1]+d1[1]*STUB],b.p]);
+  var out=[an[0]];
+  for(var i=1;i<an.length;i++){ var q=an[i], pr=out[out.length-1]; if(pr[0]!==q[0]&&pr[1]!==q[1]) out.push([q[0],pr[1]]); out.push(q); }
+  return simplify(out);
+}
+function layoutEdges(g){
+  LOBS=obstacles(g);
+  var out=[], slots={};
+  g.E.forEach(function(x){
+    var e=x.e, ends=[{v:x.A,real:e.from,ov:e.fs,mp:e.fp,key:'s'},{v:x.B,real:e.to,ov:e.ts,mp:e.tp,key:'e'}];
+    ends.forEach(function(en){
+      var bl=g.blocks[en.v]; en.r=g.R[en.v]||g.rect(en.v);
+      if(bl){ en.rh=bl.rh; en.kind=en.real===en.v?'head':'row'; en.row=en.kind==='row'?bl.rows.indexOf(rowChild(en.real,en.v)):-1; }
+      else en.kind='box';
+    });
+    var o=[ends[1],ends[0]];
+    ends.forEach(function(en,i){ var oth=o[i]; en.oc=ctr(oth.r); });
+    choose(x.e,ends,g);
+    ends.forEach(function(en){ if(en.kind==='box'){ var k=en.v+'|'+en.side; (slots[k]=slots[k]||[]).push(en); } });
+    out.push({e:e,ends:ends});
+  });
+  Object.keys(slots).forEach(function(k){
+    var L=slots[k], s=L[0].side, r=L[0].r, hz=(s==='l'||s==='r'), len=hz?r.h:r.w, n=L.length;
+    var cc=ctr(r); L.forEach(function(en){ en.sk=en.mp!=null?en.mp:(hz?en.oc.y-cc.y:en.oc.x-cc.x); }); L.sort(function(a,b){ return a.sk-b.sk; });
+    var gap=n>1?Math.min(20,Math.floor((len-16)/(n-1))):0;
+    var free=L.filter(function(en){ return en.mp==null; }), nf=free.length;
+    var gap2=nf>1?Math.min(20,Math.floor((len-16)/(nf-1))):0;
+    free.forEach(function(en,i){ en.off=(i-(nf-1)/2)*gap2; });
+    L.forEach(function(en){ if(en.mp!=null) en.off=clampOff(en.mp,r,s); });
+    var mm=Math.max(0,Math.floor(((hz?r.h:r.w)/2-8)/10)*10);
+    L.sort(function(p,q){ return p.off-q.off; });
+    L.forEach(function(en,i){ if(i&&en.off<L[i-1].off+10) en.off=L[i-1].off+10; });
+    for(var i=L.length-1;i>=0;i--){ var lim=i===L.length-1?mm:L[i+1].off-10; if(L[i].off>lim) L[i].off=lim; if(L[i].off<-mm) L[i].off=-mm; }
+  });
+  out.forEach(function(x){
+    x.ends.forEach(function(en){
+      var r=en.r, s=en.side, p;
+      if(en.kind==='box'){ var c=ctr(r); p=(s==='l'||s==='r')?[s==='l'?r.x:r.x+r.w,Math.round(c.y+en.off)]:[Math.round(c.x+en.off),s==='t'?r.y:r.y+r.h]; }
+      else{ var y=en.kind==='head'?r.y+15:r.y+HEADB+en.row*en.rh+en.rh/2; p=[s==='l'?r.x:r.x+r.w,y]; }
+      en.p=p;
+    });
+    var a=x.ends[0], b=x.ends[1], rt;
+    if(x.e.via&&x.e.via.length) rt={pts:viaPath(a,b,x.e.via),mid:null};
+    else rt=route(a.p,a.side,b.p,b.side,x.e.mid!=null?x.e.mid:(x.ends.off0||0));
+    x.pts=rt.pts; x.mid=rt.mid;
+  });
+  return out;
+}
+function hopPath(pts,acc){
+  var d='M'+pts[0][0]+','+pts[0][1];
+  for(var i=0;i<pts.length-1;i++){
+    var x1=pts[i][0],y1=pts[i][1],x2=pts[i+1][0],y2=pts[i+1][1], cuts=[], R=5;
+    if(y1===y2&&x1!==x2){
+      acc.forEach(function(s){ if(s.o==='v'&&s.f>Math.min(x1,x2)+8&&s.f<Math.max(x1,x2)-8&&y1>s.a+1&&y1<s.b-1) cuts.push(s.f); });
+      cuts.sort(function(p,q){ return x2>x1?p-q:q-p; });
+      cuts.forEach(function(c){ d+=x2>x1?' L'+(c-R)+','+y1+' A'+R+','+R+' 0 0 1 '+(c+R)+','+y1:' L'+(c+R)+','+y1+' A'+R+','+R+' 0 0 0 '+(c-R)+','+y1; });
+    }else if(x1===x2&&y1!==y2){
+      acc.forEach(function(s){ if(s.o==='h'&&s.f>Math.min(y1,y2)+8&&s.f<Math.max(y1,y2)-8&&x1>s.a+1&&x1<s.b-1) cuts.push(s.f); });
+      cuts.sort(function(p,q){ return y2>y1?p-q:q-p; });
+      cuts.forEach(function(c){ d+=y2>y1?' L'+x1+','+(c-R)+' A'+R+','+R+' 0 0 0 '+x1+','+(c+R):' L'+x1+','+(c+R)+' A'+R+','+R+' 0 0 1 '+x1+','+(c-R); });
+    }
+    d+=' L'+x2+','+y2;
+  }
+  for(var j=0;j<pts.length-1;j++){
+    var p=pts[j],q=pts[j+1];
+    if(p[1]===q[1]) acc.push({o:'h',f:p[1],a:Math.min(p[0],q[0]),b:Math.max(p[0],q[0])});
+    else if(p[0]===q[0]) acc.push({o:'v',f:p[0],a:Math.min(p[1],q[1]),b:Math.max(p[1],q[1])});
+  }
+  return d;
+}
+function longest(pts){
+  var best=null;
+  for(var i=0;i<pts.length-1;i++){ var L=Math.abs(pts[i+1][0]-pts[i][0])+Math.abs(pts[i+1][1]-pts[i][1]); if(!best||L>best.L) best={L:L,x:(pts[i][0]+pts[i+1][0])/2,y:(pts[i][1]+pts[i+1][1])/2,i:i}; }
+  return best;
+}
+
+/* ---------- Zeichnen ---------- */
+var LAST=null;
+function growFrames(L,g,EXT){
+  var changed=false;
+  L.forEach(function(x){
+    var pts=x.pts, bx1=1e9,by1=1e9,bx2=-1e9,by2=-1e9;
+    pts.forEach(function(p){ bx1=Math.min(bx1,p[0]); by1=Math.min(by1,p[1]); bx2=Math.max(bx2,p[0]); by2=Math.max(by2,p[1]); });
+    bx1-=PAD; by1-=PAD; bx2+=PAD; by2+=PAD;
+    Object.keys(M.nodes).forEach(function(k){
+      var n=N(k); if(!isG(n)||n.collapsed||vis(k)!==k||!g.R[k]) return;
+      if(!(inSub(x.e.from,k)&&inSub(x.e.to,k))) return;
+      var c=EXT[k]||{x1:1e9,y1:1e9,x2:-1e9,y2:-1e9}, nw={x1:Math.min(c.x1,bx1),y1:Math.min(c.y1,by1),x2:Math.max(c.x2,bx2),y2:Math.max(c.y2,by2)};
+      if(nw.x1!==c.x1||nw.y1!==c.y1||nw.x2!==c.x2||nw.y2!==c.y2){ EXT[k]=nw; changed=true; }
+    });
+  });
+  return changed;
+}
+function render(){ syncView();
+  var g=geo(), L=layoutEdges(g), s=[], EXT={};
+  for(var it=0; it<4; it++){ if(!growFrames(L,g,EXT)) break; g=geo(null,EXT); L=layoutEdges(g); }
+  LAST={g:g,L:L};
+  if(!st||st.kind!=='move'){
+    for(var k in M.nodes){ var n=M.nodes[k]; if(isG(n)&&!n.collapsed&&g.R[k]){ n.x=g.R[k].x; n.y=g.R[k].y; n.w=g.R[k].w; n.h=g.R[k].h; } }
+  }
+  var hlE=null, hlN=null;
+  if(HL){ hlE={}; hlN={}; HL.forEach(function(id){ hlE[id]=1; }); L.forEach(function(x){ if(hlE[x.e.id]){ hlN[x.ends[0].v]=1; hlN[x.ends[1].v]=1; } }); if(HL.node) hlN[HL.node]=1; }
+  s.push('<defs>');
+  ['briefing','gmx','sport','seite'].forEach(function(f){ s.push('<marker id="m-'+f+'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>'); });
+  s.push('<pattern id="grid" width="'+GRID+'" height="'+GRID+'" patternUnits="userSpaceOnUse"><circle cx="0.6" cy="0.6" r="0.6" class="gd"/></pattern>');
+  s.push('</defs>');
+  var vb=viewBox();
+  s.push('<rect class="bgc" x="'+vb[0]+'" y="'+vb[1]+'" width="'+vb[2]+'" height="'+vb[3]+'"'+(editing?' fill="url(#grid)"':' fill="transparent"')+'/>');
+  // offene Gruppen, außen zuerst
+  var gs=Object.keys(M.nodes).filter(function(k){ var n=N(k); return isG(n)&&!n.collapsed&&vis(k)===k; }).sort(function(a,b){ return anc(a).length-anc(b).length; });
+  gs.forEach(function(k){
+    var n=N(k), r=g.R[k], c=(sel[k]?' gsel':'')+(st&&st.drop===k?' drop':'');
+    s.push('<g class="grpg" data-act="gbody" data-id="'+k+'">');
+    s.push('<rect class="grp g-'+esc(n.cls||'gh')+c+'" x="'+r.x+'" y="'+r.y+'" width="'+r.w+'" height="'+r.h+'" rx="14"/>');
+    s.push('<rect class="ghit" data-act="ghead" data-id="'+k+'" x="'+r.x+'" y="'+r.y+'" width="'+r.w+'" height="24" rx="14"/>');
+    s.push('<text class="gl" x="'+(r.x+12)+'" y="'+(r.y+16)+'">'+esc(n.title)+'</text>');
+    s.push('<g class="tg" data-act="toggle" data-id="'+k+'" role="button" aria-label="'+esc(n.title)+' zuklappen"><rect x="'+(r.x+r.w-30)+'" y="'+(r.y+4)+'" width="22" height="18" rx="6"/><text x="'+(r.x+r.w-19)+'" y="'+(r.y+17)+'" text-anchor="middle">−</text></g>');
+    s.push('</g>');
+  });
+  // Pfeile
+  var acc=[];
+  L.forEach(function(x){
+    var e=x.e, f=(e.flows&&e.flows[0])||'briefing', d=hopPath(x.pts,acc), dim=hlE&&!hlE[e.id];
+    s.push('<g class="edge c-'+esc(f)+(dim?' dim':'')+(hlE&&!dim?' hot':'')+(esel===e.id?' esel':'')+'" data-act="edge" data-id="'+esc(e.id)+'">');
+    s.push('<path class="hit" d="'+d+'"/>');
+    s.push('<path class="ln'+(e.da?' da':'')+'" d="'+d+'" marker-end="url(#m-'+esc(f)+')"'+(e.bi?' marker-start="url(#m-'+esc(f)+')"':'')+'/>');
+    s.push('</g>');
+  });
+  // Kästen
+  Object.keys(M.nodes).forEach(function(k){
+    var n=N(k); if(isG(n)||vis(k)!==k) return;
+    var r=g.R[k], c=(sel[k]?' selected':'')+(hlN&&!hlN[k]?' dim':'');
+    s.push('<g class="node'+c+'" data-act="node" data-id="'+k+'">');
+    if(n.kind==='circle'){ s.push('<circle class="card user" cx="'+(r.x+r.w/2)+'" cy="'+(r.y+r.h/2)+'" r="'+(r.w/2-2)+'"/><text class="nt" x="'+(r.x+r.w/2)+'" y="'+(r.y+r.h/2+5)+'" text-anchor="middle">'+esc(n.title)+'</text>'); }
+    else if(n.kind==='chip'){ s.push('<rect class="card chip" x="'+r.x+'" y="'+r.y+'" width="'+r.w+'" height="'+r.h+'" rx="6"/><text class="ct" x="'+(r.x+r.w/2)+'" y="'+(r.y+13)+'" text-anchor="middle">'+esc(n.title)+'</text><text class="cs" x="'+(r.x+r.w/2)+'" y="'+(r.y+24)+'" text-anchor="middle">'+esc((n.sub||[])[0]||'')+'</text>'); }
+    else{
+      s.push('<rect class="card" x="'+r.x+'" y="'+r.y+'" width="'+r.w+'" height="'+r.h+'" rx="9"/><text class="nt" x="'+(r.x+10)+'" y="'+(r.y+18)+'">'+esc(n.title)+'</text>');
+      (n.sub||[]).filter(function(t){ return t; }).forEach(function(t,i){ s.push('<text class="ns" x="'+(r.x+10)+'" y="'+(r.y+32+i*13)+'">'+esc(t)+'</text>'); });
+    }
+    if(editing&&sel[k]&&Object.keys(sel).length===1&&n.kind!=='circle'&&n.kind!=='chip') s.push('<rect class="rs" data-act="resize" data-id="'+k+'" x="'+(r.x+r.w-7)+'" y="'+(r.y+r.h-7)+'" width="14" height="14" rx="4"/>');
+    s.push('</g>');
+  });
+  // zugeklappte Gruppen als Baustein
+  Object.keys(g.blocks).forEach(function(k){
+    var n=N(k), b=g.blocks[k], r=g.R[k], c=(sel[k]?' selected':'')+(hlN&&!hlN[k]?' dim':'');
+    s.push('<g class="node blk'+c+'" data-act="ghead" data-id="'+k+'">');
+    s.push('<rect class="card bb g-'+esc(n.cls||'gh')+'" x="'+r.x+'" y="'+r.y+'" width="'+r.w+'" height="'+r.h+'" rx="9"/>');
+    s.push('<g class="tg" data-act="toggle" data-id="'+k+'" role="button" aria-label="'+esc(n.title)+' aufklappen"><rect x="'+(r.x+6)+'" y="'+(r.y+6)+'" width="22" height="18" rx="6"/><text x="'+(r.x+17)+'" y="'+(r.y+19)+'" text-anchor="middle">+</text></g>');
+    s.push('<text class="nt" x="'+(r.x+36)+'" y="'+(r.y+20)+'">'+esc(fitT(n.title,FT,r.w-44))+'</text>');
+    if(b.rows.length||b.extra>0) s.push('<line class="sep" x1="'+r.x+'" x2="'+(r.x+r.w)+'" y1="'+(r.y+HEADB-2)+'" y2="'+(r.y+HEADB-2)+'"/>');
+    b.rows.forEach(function(id,i){ var y=r.y+HEADB+i*b.rh; s.push('<text class="rw" x="'+(r.x+14)+'" y="'+(y+b.rh/2+4)+'"'+(b.rh<16?' style="font-size:'+(b.rh-2)+'px"':'')+'>'+esc(fitT(N(id).title,FR,r.w-24))+'</text>'); });
+    if(b.extra>0){ var y2=r.y+HEADB+b.rows.length*b.rh; s.push('<text class="rx" x="'+(r.x+14)+'" y="'+(y2+14)+'">+ '+b.extra+(b.extra===1?' weiterer Kasten':' weitere Kästen')+'</text>'); }
+    s.push('</g>');
+  });
+  // Anschlusspunkte an Bausteinen
+  L.forEach(function(x){ x.ends.forEach(function(en){ if(en.kind!=='box') s.push('<circle class="port" cx="'+en.p[0]+'" cy="'+en.p[1]+'" r="3"/>'); }); });
+  // Beschriftungen, ohne Überlappung
+  var placed=LOBS.map(function(o){ return o.r; });
+  gs.forEach(function(k){ var r=g.R[k]; placed.push({x:r.x,y:r.y,w:Math.min(r.w,tw(N(k).title,FG)+N(k).title.length*0.76+30),h:22}); });
+  function free(r){ return !placed.some(function(q){ return r.x<q.x+q.w&&r.x+r.w>q.x&&r.y<q.y+q.h&&r.y+r.h>q.y; }); }
+  L.forEach(function(x){
+    var e=x.e; if(!e.label) return;
+    var w=Math.round(tw(e.label,FL)+12), dim=hlE&&!hlE[e.id], segs=[], pos=null;
+    for(var i=0;i<x.pts.length-1;i++){ var p=x.pts[i],q=x.pts[i+1]; segs.push({p:p,q:q,L:Math.abs(q[0]-p[0])+Math.abs(q[1]-p[1])}); }
+    segs.sort(function(a,b){ return b.L-a.L; });
+    segs.some(function(sg){ return [0.5,0.3,0.7,0.2,0.8].some(function(t){
+      if(sg.L<(sg.p[1]===sg.q[1]?w+8:26)) return false;
+      var cx=sg.p[0]+(sg.q[0]-sg.p[0])*t, cy=sg.p[1]+(sg.q[1]-sg.p[1])*t, r={x:cx-w/2,y:cy-8,w:w,h:16};
+      if(free(r)){ pos={x:cx,y:cy}; return true; } return false; }); });
+    if(!pos){ var m=longest(x.pts); pos={x:m.x,y:m.y}; }
+    placed.push({x:pos.x-w/2-2,y:pos.y-10,w:w+4,h:20});
+    s.push('<g class="lab'+(dim?' dim':'')+'" data-act="edge" data-id="'+esc(e.id)+'"><rect x="'+(pos.x-w/2)+'" y="'+(pos.y-8)+'" width="'+w+'" height="16" rx="8"/><text x="'+pos.x+'" y="'+(pos.y+3.5)+'" text-anchor="middle">'+esc(e.label)+'</text></g>');
+  });
+  // Bearbeiten: Griffe
+  if(editing){
+    if(esel){
+      var x=L.filter(function(q){ return q.e.id===esel; })[0];
+      if(x){
+        if(x.e.via&&x.e.via.length) x.e.via.forEach(function(v,i){ s.push('<rect class="vh" data-act="vhand" data-id="'+esel+'" data-end="'+i+'" x="'+(v[0]-5)+'" y="'+(v[1]-5)+'" width="10" height="10" rx="2"/>'); });
+        if(x.mid&&!x.mid.corner&&!(x.e.via&&x.e.via.length)){ var seg=midSeg(x); if(seg) s.push('<rect class="hm" data-act="hmid" x="'+(seg.x-7)+'" y="'+(seg.y-7)+'" width="14" height="14" rx="4" style="cursor:'+(x.mid.axis===0?'ew-resize':'ns-resize')+'"/>'); }
+        x.ends.forEach(function(en){ s.push('<circle class="he" data-act="hend" data-end="'+en.key+'" cx="'+en.p[0]+'" cy="'+en.p[1]+'" r="6"/>'); });
+      }
+    }
+    var one=Object.keys(sel);
+    if(one.length===1&&!(st&&st.kind)){ var rr=g.R[vis(one[0])]; if(rr&&vis(one[0])===one[0]) s.push('<g class="hl" data-act="hlink"><circle cx="'+(rr.x+rr.w+14)+'" cy="'+(rr.y+rr.h/2)+'" r="9"/><text x="'+(rr.x+rr.w+14)+'" y="'+(rr.y+rr.h/2+4.5)+'" text-anchor="middle">→</text></g>'); }
+    if(st&&st.kind==='rubber'){ var a=st.w0,bq=st.w1||a; s.push('<rect class="rb" x="'+Math.min(a.x,bq.x)+'" y="'+Math.min(a.y,bq.y)+'" width="'+Math.abs(bq.x-a.x)+'" height="'+Math.abs(bq.y-a.y)+'"/>'); }
+    if(st&&(st.kind==='end'||st.kind==='link')&&st.w1){ s.push('<path class="ghost" d="M'+st.from[0]+','+st.from[1]+' L'+st.w1.x+','+st.w1.y+'"/>'); if(st.target&&g.R[st.target]){ var tr=g.R[st.target]; s.push('<rect class="tgt" x="'+(tr.x-3)+'" y="'+(tr.y-3)+'" width="'+(tr.w+6)+'" height="'+(tr.h+6)+'" rx="11"/>'); } }
+    if(st&&st.kind==='move'&&st.moved){ var tip=st.drop?('in '+N(st.drop).title):'ohne Rahmen', p=st.w1; s.push('<g class="tip"><rect x="'+(p.x+14)+'" y="'+(p.y+12)+'" width="'+(tw(tip,FL)+14)+'" height="18" rx="9"/><text x="'+(p.x+21)+'" y="'+(p.y+24.5)+'">'+esc(tip)+'</text></g>'); }
+  }
+  svg.innerHTML=s.join('');
+  svg.setAttribute('viewBox',vb.join(' '));
+}
+function midSeg(x){
+  var m=x.mid, p=x.pts;
+  for(var i=0;i<p.length-1;i++){
+    if(m.axis===0&&p[i][0]===p[i+1][0]&&Math.abs(p[i][0]-m.v)<0.5) return {x:p[i][0],y:(p[i][1]+p[i+1][1])/2};
+    if(m.axis===1&&p[i][1]===p[i+1][1]&&Math.abs(p[i][1]-m.v)<0.5) return {x:(p[i][0]+p[i+1][0])/2,y:p[i][1]};
+  }
+  return null;
+}
+
+/* ---------- Ansicht ---------- */
+function size(){ return {w:wrap.clientWidth||800,h:wrap.clientHeight||560}; }
+function viewBox(){ var z=size(); return [V.x,V.y,z.w/V.k,z.h/V.k]; }
+function world(ev){ var b=svg.getBoundingClientRect(); return {x:V.x+(ev.clientX-b.left)/V.k,y:V.y+(ev.clientY-b.top)/V.k}; }
+function fit(){
+  var g=LAST?LAST.g:geo(), x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
+  Object.keys(g.R).forEach(function(k){ if(vis(k)!==k) return; var r=g.R[k]; x1=Math.min(x1,r.x); y1=Math.min(y1,r.y); x2=Math.max(x2,r.x+r.w); y2=Math.max(y2,r.y+r.h); });
+  if(x1>x2){ x1=0;y1=0;x2=800;y2=600; }
+  var z=size(), m=30, k=Math.min(z.w/(x2-x1+2*m),z.h/(y2-y1+2*m));
+  V.k=clamp(k,0.25,2.5); V.x=(x1+x2)/2-z.w/V.k/2; V.y=(y1+y2)/2-z.h/V.k/2;
+  render();
+}
+function zoomAt(f,cx,cy){ var b=svg.getBoundingClientRect(), wx=V.x+(cx-b.left)/V.k, wy=V.y+(cy-b.top)/V.k; V.k=clamp(V.k*f,0.25,3); V.x=wx-(cx-b.left)/V.k; V.y=wy-(cy-b.top)/V.k; render(); }
+wrap.addEventListener('wheel',function(ev){ if(!ev.ctrlKey&&!ev.metaKey) return; ev.preventDefault(); zoomAt(Math.exp(-ev.deltaY*0.0025),ev.clientX,ev.clientY); },{passive:false});
+
+/* ---------- Hervorheben und Erklärkarte ---------- */
+var sheet=document.getElementById('sheet');
+var btns=[].slice.call(document.querySelectorAll('[data-flow],[data-edges]'));
+function press(b){ btns.forEach(function(x){ x.setAttribute('aria-pressed',x===b?'true':'false'); }); }
+function closeSheet(){ sheet.hidden=true; }
+function clearHL(){ HL=null; press(document.getElementById('f-alle')); closeSheet(); render(); }
+function showSheet(t,p,l1,v1,l2,v2){
+  document.getElementById('sheetT').textContent=t; document.getElementById('sheetP').textContent=p;
+  document.getElementById('sheetRL').textContent=l1; document.getElementById('sheetR').textContent=v1;
+  document.getElementById('sheetWL').textContent=l2; document.getElementById('sheetW').textContent=v2;
+  sheet.hidden=false;
+}
+function pickNode(id){
+  var ids=M.edges.filter(function(e){ return inSub(e.from,id)||inSub(e.to,id); }).map(function(e){ return e.id; });
+  HL=ids; HL.node=id; press(null); render();
+  var n=N(id), d=INFO[id];
+  if(d){ showSheet(d[0],d[1],'Liest',d[2],'Schreibt',d[3]); return; }
+  if(isG(n)){ var ks=kids(id).map(function(c){ return c.title; }); showSheet(n.title,n.collapsed?'Zugeklappte Gruppe. Mit + oder Doppelklick aufklappen.':'Gruppe. Mit − oder Doppelklick auf die Kopfzeile zuklappen.','Enthält',ks.join(', ')||'nichts','Pfeile',String(ids.length)); return; }
+  showSheet(n.title,(n.sub||[]).join(' · '),'Pfeile',String(ids.length),'','');
+}
+function pickEdge(id){
+  var e=M.edges.filter(function(q){ return q.id===id; })[0]; if(!e) return;
+  HL=[id]; press(null); render();
+  showSheet(N(e.from).title+(e.bi?' ↔ ':' → ')+N(e.to).title, STEP[id]||e.label||'', 'Ablauf',(e.flows||[]).map(function(f){ return FLOWNAMES[f]||f; }).join(', '), 'Art', e.bi?'hin und zurück':(e.da?'liest':'schreibt oder startet'));
+}
+btns.forEach(function(b){ b.addEventListener('click',function(){
+  closeSheet();
+  if(b.getAttribute('aria-pressed')==='true'&&!b.getAttribute('data-flow')){ clearHL(); return; }
+  press(b);
+  var f=b.getAttribute('data-flow');
+  if(f==='alle') HL=null;
+  else if(f) HL=M.edges.filter(function(e){ return (e.flows||[]).indexOf(f)>=0; }).map(function(e){ return e.id; });
+  else HL=b.getAttribute('data-edges').split(' ');
+  render();
+}); });
+document.getElementById('sheetX').addEventListener('click',clearHL);
+
+/* ---------- Zeiger ---------- */
+var ptrs={}, pinch=null, downAct=null;
+function act(ev){ var t=ev.target.closest&&ev.target.closest('[data-act]'); return t?{a:t.getAttribute('data-act'),id:t.getAttribute('data-id'),end:t.getAttribute('data-end')}:{a:'canvas'}; }
+function top(ids){ return ids.filter(function(id){ return !anc(id).some(function(a){ return ids.indexOf(a)>=0; }); }); }
+function hitNode(p,g,skip){
+  skip=skip||{};
+  var best=null, bd=-1;
+  Object.keys(g.R).forEach(function(k){
+    if(vis(k)!==k||skip[k]) return; var r=g.R[k], n=N(k);
+    var grp=isG(n)&&!n.collapsed, t=grp?0:8;
+    if(p.x<r.x-t||p.x>r.x+r.w+t||p.y<r.y-t||p.y>r.y+r.h+t) return;
+    var d=grp?anc(k).length:1000;
+    if(d>bd){ bd=d; best=k; }
+  });
+  return best;
+}
+svg.addEventListener('pointerdown',function(ev){
+  if(ev.pointerType==='mouse'&&ev.button!==0) return;
+  ptrs[ev.pointerId]={x:ev.clientX,y:ev.clientY};
+  var ids=Object.keys(ptrs);
+  if(ids.length===2){
+    var a=ptrs[ids[0]],b=ptrs[ids[1]];
+    if(st&&st.snapped){ M=JSON.parse(st.snapped); H.pop(); }
+    st=null; pinch={d:Math.hypot(a.x-b.x,a.y-b.y),k:V.k}; render(); return;
+  }
+  try{ svg.setPointerCapture(ev.pointerId); }catch(e){}
+  var t=act(ev); downAct=t;
+  st={a:t.a,id:t.id,end:t.end,cx:ev.clientX,cy:ev.clientY,w0:world(ev),vx:V.x,vy:V.y,mods:ev.ctrlKey||ev.metaKey||ev.shiftKey,shift:ev.shiftKey,moved:false,kind:null};
+  ev.preventDefault();
+});
+svg.addEventListener('pointermove',function(ev){
+  if(ptrs[ev.pointerId]) ptrs[ev.pointerId]={x:ev.clientX,y:ev.clientY};
+  if(pinch){ var ids=Object.keys(ptrs); if(ids.length<2) return; var a=ptrs[ids[0]],b=ptrs[ids[1]], d=Math.hypot(a.x-b.x,a.y-b.y); zoomAt((pinch.k*d/pinch.d)/V.k,(a.x+b.x)/2,(a.y+b.y)/2); return; }
+  if(!st) return;
+  var dx=ev.clientX-st.cx, dy=ev.clientY-st.cy;
+  if(!st.moved&&Math.hypot(dx,dy)<4) return;
+  var w=world(ev);
+  if(!st.moved){ st.moved=true; begin(st); }
+  st.w1=w;
+  if(st.kind==='pan'){ V.x=st.vx-dx/V.k; V.y=st.vy-dy/V.k; render(); return; }
+  if(st.kind==='move') return moveTo(w);
+  if(st.kind==='resize'){ var rn=N(st.id); if(rn){ rn.lw=Math.max(120,snapv(w.x-st.r0.x)); rn.lh=Math.max(40,snapv(w.y-st.r0.y)); } render(); return; }
+  if(st.kind==='via'){ var ev=edgeById(esel); if(ev&&ev.via&&ev.via[st.idx]){ ev.via[st.idx]=[snapv(w.x),snapv(w.y)]; } render(); return; }
+  if(st.kind==='viaseg'){ var es=edgeById(esel); if(es&&es.via){ var dx2=snapv(w.x-st.w0.x), dy2=snapv(w.y-st.w0.y); st.seg.forEach(function(k,j){ if(es.via[k]) es.via[k]=[st.base[j][0]+dx2,st.base[j][1]+dy2]; }); } render(); return; }
+  if(st.kind==='rubber'){ render(); return; }
+  if(st.kind==='mid'){ var x=st.x; var v=snapv(x.mid.axis===0?w.x:w.y); var e=edgeById(esel); if(e){ e.mid=Math.round(v-x.mid.def); } render(); return; }
+  if(st.kind==='end'||st.kind==='link'){ var g=LAST.g; st.target=hitNode(w,g,st.kind==='link'?{}:{}); render(); return; }
+});
+function edgeById(id){ return M.edges.filter(function(e){ return e.id===id; })[0]; }
+function begin(s){
+  if(editing&&s.a==='vhand'){ esel=s.id; s.kind='via'; s.idx=+s.end; s.snapped=JSON.stringify(M); H.push(s.snapped); F=[]; return; }
+  if(editing&&(s.a==='node'||s.a==='ghead'||s.a==='gbody')&&!(s.shift&&s.a==='gbody')){
+    if(!sel[s.id]){ if(!s.mods) sel={}; sel[s.id]=1; esel=null; }
+    var items=top(Object.keys(sel));
+    s.kind='move'; s.items=items; s.snapped=JSON.stringify(M); H.push(s.snapped); F=[];
+    s.orig={}; items.forEach(function(it){ sub(it).forEach(function(k){ var n=N(k); s.orig[k]=[n.x,n.y]; }); });
+    var ex={}; items.forEach(function(it){ ex[it]=1; });
+    s.excl=ex;
+    var par=items.map(function(it){ return N(it).parent||null; });
+    s.parent=par.every(function(p){ return p===par[0]; })?par[0]:undefined;
+    s.drop=s.parent===undefined?null:s.parent;
+    return;
+  }
+  if(editing&&s.shift&&(s.a==='canvas'||s.a==='gbody')){ s.kind='rubber'; return; }
+  if(editing&&s.a==='resize'){ var rr=LAST.g.R[s.id]; if(rr){ s.kind='resize'; s.r0=rr; s.snapped=JSON.stringify(M); H.push(s.snapped); F=[]; return; } }
+  if(editing&&s.a==='hmid'){ var x=LAST.L.filter(function(q){ return q.e.id===esel; })[0]; if(x&&x.mid){
+    // Der Griff verschiebt das Mittelstück jetzt frei in x und y: die Route wird zu Knickpunkten
+    var em=edgeById(esel), hs=midSeg(x), n=x.pts.length, best=0, bd=1e18;
+    for(var i=0;i<n-1;i++){ var cx=(x.pts[i][0]+x.pts[i+1][0])/2, cy=(x.pts[i][1]+x.pts[i+1][1])/2, dd=hs?Math.abs(cx-hs.x)+Math.abs(cy-hs.y):0; if(dd<bd){ bd=dd; best=i; } }
+    s.snapped=JSON.stringify(M); H.push(s.snapped); F=[];
+    em.fs=x.ends[0].side; em.ts=x.ends[1].side; delete em.mid;
+    em.via=x.pts.slice(1,-1).map(function(p){ return [p[0],p[1]]; });
+    var k0=Math.max(0,Math.min(em.via.length-2,best-1)), idx=[k0];
+    if(em.via.length>1) idx.push(k0+1);
+    s.kind='viaseg'; s.seg=idx; s.base=idx.map(function(k){ return em.via[k].slice(); });
+    return;
+  } }
+  if(editing&&s.a==='hend'){ var y=LAST.L.filter(function(q){ return q.e.id===esel; })[0]; if(y){ var other=y.ends[s.end==='s'?1:0]; s.kind='end'; s.from=other.p; return; } }
+  if(editing&&s.a==='hlink'){ var id=Object.keys(sel)[0], r=LAST.g.R[id]; if(r){ s.kind='link'; s.src=id; s.from=[r.x+r.w,r.y+r.h/2]; return; } }
+  s.kind='pan';
+}
+function moveTo(w){
+  var s=st, ddx=snapv(w.x-s.w0.x), ddy=snapv(w.y-s.w0.y);
+  Object.keys(s.orig).forEach(function(k){ var n=N(k); n.x=s.orig[k][0]+ddx; n.y=s.orig[k][1]+ddy; });
+  // Ziel-Rahmen suchen (ohne die gezogenen Teile gerechnet)
+  var g=geo(s.excl), skip={};
+  s.items.forEach(function(it){ sub(it).forEach(function(k){ skip[k]=1; }); });
+  var target=null, bd=-1;
+  Object.keys(g.R).forEach(function(k){
+    var n=N(k); if(!isG(n)||n.collapsed||vis(k)!==k||skip[k]) return; var r=g.R[k];
+    if(w.x<r.x||w.x>r.x+r.w||w.y<r.y||w.y>r.y+r.h) return;
+    var d=anc(k).length; if(d>bd){ bd=d; target=k; }
+  });
+  var cur=s.drop;
+  if(cur&&(target===null||inSub(cur,target)&&cur!==target)){
+    var rc=g.R[cur], bb=bbox(s.items,geo());
+    if(rc&&bb&&bb.x<rc.x+rc.w&&bb.x+bb.w>rc.x&&bb.y<rc.y+rc.h&&bb.y+bb.h>rc.y) target=cur;
+  }
+  if(s.parent!==undefined||target!==null){ s.items.forEach(function(it){ N(it).parent=target; }); s.drop=target; s.parent=target; }
+  render();
+}
+function bbox(ids,g){ var x1=1e9,y1=1e9,x2=-1e9,y2=-1e9; ids.forEach(function(id){ var r=g.R[id]; if(!r) return; x1=Math.min(x1,r.x); y1=Math.min(y1,r.y); x2=Math.max(x2,r.x+r.w); y2=Math.max(y2,r.y+r.h); }); return x1>x2?null:{x:x1,y:y1,w:x2-x1,h:y2-y1}; }
+function endPointer(ev){
+  delete ptrs[ev.pointerId];
+  if(pinch){ if(Object.keys(ptrs).length<2) pinch=null; return; }
+  var s=st; st=null; if(!s) return;
+  if(!s.moved){ click(s); return; }
+  if(s.kind==='move'||s.kind==='mid'||s.kind==='via'||s.kind==='viaseg'||s.kind==='resize'){ if(JSON.stringify(M)===s.snapped) H.pop(); changed(); return; }
+  if(s.kind==='rubber'&&s.w1){
+    var a=s.w0,b=s.w1, x1=Math.min(a.x,b.x),x2=Math.max(a.x,b.x),y1=Math.min(a.y,b.y),y2=Math.max(a.y,b.y), g=LAST.g;
+    if(!s.mods) sel={};
+    Object.keys(g.R).forEach(function(k){ if(vis(k)!==k) return; var r=g.R[k]; if(r.x>=x1&&r.y>=y1&&r.x+r.w<=x2&&r.y+r.h<=y2) sel[k]=1; });
+    var t=top(Object.keys(sel)); sel={}; t.forEach(function(k){ sel[k]=1; }); esel=null;
+    render(); panel(); return;
+  }
+  if(s.kind==='end'&&s.target){
+    var e=edgeById(esel); if(!e){ render(); return; }
+    var fk=s.end==='s'?'from':'to', sk=s.end==='s'?'fs':'ts', other=s.end==='s'?e.to:e.from, r=LAST.g.R[s.target];
+    if(vis(other)===s.target||inSub(other,s.target)&&s.target!==vis(e[fk])){ render(); return; }
+    snap();
+    if(s.target!==vis(e[fk])) e[fk]=s.target;
+    var side=nearestSide(r,s.w1), same=s.target===vis(e[fk]), hz=side==='l'||side==='r', c0=ctr(r);
+    if(same){ LAST.L.forEach(function(q){ q.ends.forEach(function(en){ if(en.kind==='box'&&en.v===s.target&&en.side===side&&q.e!==e){ var pk=en.key==='s'?'fp':'tp'; if(q.e[pk]==null) q.e[pk]=en.off; } }); }); }
+    e[sk]=side; e[s.end==='s'?'fp':'tp']=Math.round(hz?s.w1.y-c0.y:s.w1.x-c0.x); delete e.mid;
+    changed(); return;
+  }
+  if(s.kind==='link'&&s.target&&s.target!==s.src&&!inSub(s.src,s.target)&&!inSub(s.target,s.src)){
+    snap();
+    var id='e'+Date.now().toString(36);
+    M.edges.push({id:id,flows:['briefing'],from:s.src,to:s.target,bi:false,da:false,label:''});
+    sel={}; esel=id; changed(); return;
+  }
+  render();
+}
+svg.addEventListener('pointerup',endPointer);
+svg.addEventListener('pointercancel',function(ev){ delete ptrs[ev.pointerId]; pinch=null; if(st&&st.snapped&&st.kind==='move'){ M=JSON.parse(st.snapped); H.pop(); } st=null; render(); });
+function click(s){
+  var now=Date.now(), dbl=lastClick&&lastClick.id===s.id&&lastClick.a===s.a&&now-lastClick.t<380;
+  lastClick={id:s.id,a:s.a,t:now};
+  if(s.a==='toggle'){ toggle(s.id); return; }
+  if(dbl&&(s.a==='ghead'||(s.a==='gbody'))){ lastClick=null; toggle(s.id); return; }
+  if(editing&&dbl&&s.a==='edge'){ lastClick=null; addVia(s.id,s.w0); return; }
+  if(editing&&dbl&&s.a==='vhand'){ lastClick=null; removeVia(s.id,+s.end); return; }
+  if(editing){
+    if(dbl&&s.a==='node'){ var inp=document.getElementById('pTitle'); if(inp){ inp.focus(); inp.select(); } return; }
+    if(s.a==='node'||s.a==='ghead'||s.a==='gbody'){
+      if(s.mods){ if(sel[s.id]) delete sel[s.id]; else sel[s.id]=1; var t=top(Object.keys(sel)); sel={}; t.forEach(function(k){ sel[k]=1; }); }
+      else{ sel={}; sel[s.id]=1; }
+      esel=null;
+    }else if(s.a==='edge'){ esel=s.id; sel={}; }
+    else if(s.a==='canvas'){ sel={}; esel=null; }
+    render(); panel(); return;
+  }
+  if(s.a==='node'||s.a==='ghead'||s.a==='gbody'){ pickNode(s.id); return; }
+  if(s.a==='edge'){ pickEdge(s.id); return; }
+  if(s.a==='canvas') clearHL();
+}
+function addVia(id,w){
+  var e=edgeById(id), x=LAST.L.filter(function(q){ return q.e.id===id; })[0]; if(!e||!x||!w) return;
+  var A=[x.ends[0].p].concat(e.via||[]).concat([x.ends[1].p]), best=0, bd=1e18, bp=null;
+  for(var i=0;i<A.length-1;i++){
+    var a=A[i], b=A[i+1], dx=b[0]-a[0], dy=b[1]-a[1], L2=dx*dx+dy*dy, t=L2?clamp(((w.x-a[0])*dx+(w.y-a[1])*dy)/L2,0,1):0;
+    var px=a[0]+dx*t, py=a[1]+dy*t, d=Math.hypot(w.x-px,w.y-py);
+    if(d<bd){ bd=d; best=i; bp=[px,py]; }
+  }
+  snap(); e.via=e.via||[]; e.via.splice(best,0,[snapv(bp[0]),snapv(bp[1])]); delete e.mid; esel=id; changed();
+}
+function removeVia(id,i){
+  var e=edgeById(id); if(!e||!e.via||!e.via[i]) return;
+  snap(); e.via.splice(i,1); if(!e.via.length) delete e.via; changed();
+}
+function toggle(id){ var n=N(id); if(!isG(n)) return; snap(); n.collapsed=!n.collapsed; changed(); }
+
+/* ---------- Befehle ---------- */
+function addBox(){
+  snap();
+  var vb=viewBox(), id='n'+Date.now().toString(36), one=Object.keys(sel), par=null;
+  if(one.length===1&&isG(N(one[0]))&&!N(one[0]).collapsed) par=one[0];
+  M.nodes[id]={id:id,parent:par,kind:'box',x:snapv(vb[0]+vb[2]/2-70),y:snapv(vb[1]+vb[3]/2-20),title:'Neuer Kasten',sub:['']};
+  sel={}; sel[id]=1; esel=null; changed();
+  var inp=document.getElementById('pTitle'); if(inp){ inp.focus(); inp.select(); }
+}
+function makeGroup(){
+  var items=top(Object.keys(sel)); if(!items.length) return;
+  snap();
+  var id='g'+Date.now().toString(36), par=N(items[0]).parent||null;
+  M.nodes[id]={id:id,parent:par,kind:'group',x:0,y:0,w:180,h:80,title:'NEUE GRUPPE',cls:'gh',collapsed:false};
+  items.forEach(function(it){ N(it).parent=id; });
+  sel={}; sel[id]=1; changed();
+  var inp=document.getElementById('pTitle'); if(inp){ inp.focus(); inp.select(); }
+}
+function ungroup(){
+  var gsel=Object.keys(sel).filter(function(k){ return isG(N(k)); }); if(!gsel.length) return;
+  snap();
+  gsel.forEach(function(k){
+    var n=N(k), p=n.parent||null;
+    kids(k).forEach(function(c){ c.parent=p; });
+    M.edges=M.edges.filter(function(e){ if(e.from===k){ if(p){ e.from=p; return true; } return false; } if(e.to===k){ if(p){ e.to=p; return true; } return false; } return true; });
+    delete M.nodes[k];
+  });
+  sel={}; changed();
+}
+function del(){
+  if(esel){ snap(); M.edges=M.edges.filter(function(e){ return e.id!==esel; }); esel=null; changed(); return; }
+  var items=top(Object.keys(sel)); if(!items.length) return;
+  snap();
+  items.forEach(function(it){ sub(it).forEach(function(k){ delete M.nodes[k]; }); });
+  sel={}; changed();
+}
+function nudge(dx,dy){
+  var items=top(Object.keys(sel)); if(!items.length) return;
+  snap(); items.forEach(function(it){ sub(it).forEach(function(k){ var n=N(k); n.x+=dx; n.y+=dy; }); }); changed();
+}
+function setAll(c){ snap(); Object.keys(M.nodes).forEach(function(k){ if(isG(N(k))) N(k).collapsed=c; }); changed(); fit(); }
+document.addEventListener('keydown',function(ev){
+  var tg=ev.target&&ev.target.tagName;
+  if(tg==='INPUT'||tg==='SELECT'||tg==='TEXTAREA'){ if(ev.key==='Escape') ev.target.blur(); return; }
+  var c=ev.ctrlKey||ev.metaKey, k=ev.key.toLowerCase();
+  if(ev.key==='Escape'){ sel={}; esel=null; HL=null; press(document.getElementById('f-alle')); closeSheet(); render(); panel(); return; }
+  if(!editing) return;
+  if(c&&k==='z'&&!ev.shiftKey){ ev.preventDefault(); undo(); return; }
+  if(c&&(k==='y'||(k==='z'&&ev.shiftKey))){ ev.preventDefault(); redo(); return; }
+  if(c&&k==='g'){ ev.preventDefault(); if(ev.shiftKey) ungroup(); else makeGroup(); return; }
+  if(ev.key==='Delete'||ev.key==='Backspace'){ ev.preventDefault(); del(); return; }
+  var mv={ArrowLeft:[-GRID,0],ArrowRight:[GRID,0],ArrowUp:[0,-GRID],ArrowDown:[0,GRID]}[ev.key];
+  if(mv&&Object.keys(sel).length){ ev.preventDefault(); nudge(mv[0],mv[1]); }
+});
+
+/* ---------- Leiste und Eigenschaften ---------- */
+function $(id){ return document.getElementById(id); }
+function ui(){
+  document.body.classList.toggle('editing',editing);
+  $('bEdit').setAttribute('aria-pressed',editing?'true':'false');
+  $('bEdit').textContent=editing?'Fertig':'Bearbeiten';
+  $('bUndo').disabled=!H.length; $('bRedo').disabled=!F.length;
+  var ks=Object.keys(sel);
+  $('bGroup').disabled=!ks.length;
+  $('bUngroup').disabled=!ks.some(function(k){ return isG(N(k)); });
+  $('bDel').disabled=!ks.length&&!esel;
+}
+function field(label,val,on,id){
+  var w=document.createElement('label'); w.className='pf'; w.textContent=label;
+  var i=document.createElement('input'); i.type='text'; i.value=val||''; if(id) i.id=id;
+  i.addEventListener('focus',function(){ snap(); });
+  i.addEventListener('input',function(){ on(i.value); save(); render(); });
+  w.appendChild(i); return w;
+}
+function pick(label,val,opts,on){
+  var w=document.createElement('label'); w.className='pf'; w.textContent=label;
+  var s=document.createElement('select');
+  opts.forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; if(o[0]===val) op.selected=true; s.appendChild(op); });
+  s.addEventListener('change',function(){ snap(); on(s.value); changed(); });
+  w.appendChild(s); return w;
+}
+function btn(label,on){ var b=document.createElement('button'); b.type='button'; b.textContent=label; b.addEventListener('click',on); return b; }
+function panel(){
+  var p=$('props'); p.innerHTML=''; ui();
+  if(!editing){ p.hidden=true; return; }
+  var ks=Object.keys(sel);
+  if(esel){
+    var e=edgeById(esel); if(!e){ p.hidden=true; return; }
+    p.appendChild(field('Text',e.label,function(v){ e.label=v; }));
+    p.appendChild(pick('Ablauf',(e.flows||[])[0],[['briefing','Briefing'],['gmx','GMX'],['sport','Sport'],['seite','Seite']],function(v){ var r=(e.flows||[]).filter(function(f){ return f!==v; }); e.flows=[v].concat(r); }));
+    p.appendChild(pick('Art',e.bi?'bi':(e.da?'da':'w'),[['w','schreibt oder startet'],['da','liest (gestrichelt)'],['bi','hin und zurück']],function(v){ e.bi=v==='bi'; e.da=v==='da'; }));
+    p.appendChild(btn('Richtung tauschen',function(){ snap(); var f=e.from; e.from=e.to; e.to=f; var s=e.fs; e.fs=e.ts; e.ts=s; changed(); }));
+    p.appendChild(btn('Pfeil automatisch führen',function(){ snap(); delete e.fs; delete e.ts; delete e.mid; delete e.fp; delete e.tp; delete e.via; changed(); }));
+    if(e.via&&e.via.length) p.appendChild(btn('Knickpunkte löschen',function(){ snap(); delete e.via; changed(); }));
+    p.hidden=false; return;
+  }
+  if(ks.length===1){
+    var n=N(ks[0]);
+    p.appendChild(field('Name',n.title,function(v){ n.title=v; },'pTitle'));
+    if(isG(n)){
+      p.appendChild(pick('Farbe',n.cls||'gh',Object.keys(GCOLORS).map(function(c){ return [c,GCOLORS[c]]; }),function(v){ n.cls=v; }));
+      p.appendChild(btn(n.collapsed?'Aufklappen':'Zuklappen',function(){ toggle(n.id); }));
+    }else if(n.kind!=='circle'){
+      n.sub=n.sub||[];
+      p.appendChild(field('Zeile 2',n.sub[0],function(v){ n.sub[0]=v; }));
+      if(n.kind!=='chip') p.appendChild(field('Zeile 3',n.sub[1],function(v){ n.sub[1]=v; }));
+      if(n.lw||n.lh) p.appendChild(btn('Standardgröße',function(){ snap(); delete n.lw; delete n.lh; changed(); }));
+    }
+    p.hidden=false; return;
+  }
+  var t=document.createElement('span'); t.className='pn';
+  t.textContent=ks.length>1?ks.length+' ausgewählt. Ziehen verschiebt alle, „Gruppe bilden“ fasst sie zusammen.':'Nichts ausgewählt. Tippe einen Kasten, eine Gruppe oder einen Pfeil an, dann kannst du hier Namen, Farbe und Art ändern.';
+  p.appendChild(t); p.hidden=false;
+}
+$('bEdit').addEventListener('click',function(){ editing=!editing; sel={}; esel=null; HL=null; press(document.getElementById('f-alle')); closeSheet(); render(); panel(); });
+$('bUndo').addEventListener('click',undo);
+$('bRedo').addEventListener('click',redo);
+$('bAdd').addEventListener('click',addBox);
+$('bGroup').addEventListener('click',makeGroup);
+$('bUngroup').addEventListener('click',ungroup);
+$('bDel').addEventListener('click',del);
+$('bFit').addEventListener('click',fit);
+$('bOpen').addEventListener('click',function(){ setAll(false); });
+$('bClose').addEventListener('click',function(){ setAll(true); });
+var resetArm=0;
+$('bReset').addEventListener('click',function(){
+  var b=this;
+  if(Date.now()-resetArm>4000){ resetArm=Date.now(); b.textContent='Wirklich? Nochmal tippen'; setTimeout(function(){ b.textContent='Zurücksetzen'; },4000); return; }
+  resetArm=0; b.textContent='Zurücksetzen'; snap(); M=clone(DEF); sel={}; esel=null; changed(); fit();
+});
+if(window.ResizeObserver) new ResizeObserver(function(){ render(); }).observe(wrap);
+ui(); render(); fit(); panel();
+window.JD={get M(){ return M; },fit:fit,render:render,geo:geo,layout:function(){ return LAST; },setEditing:function(v){ editing=v; render(); panel(); }};
+// Geräteübergreifender Drive-Stand: läuft im Hauptskript, damit KEY, M und render sichtbar sind.
+(function(){
+  var CLIENT_ID='367940467320-ndrcper0ggv5t7mf7u7l8ea0p233nigl.apps.googleusercontent.com';
+  var SCOPE='https://www.googleapis.com/auth/drive.file', SYNCFILE='Jarvis-diagramm.json';
+  var AT=KEY+'-at', ON=KEY+'-google', token=null, client=null, fileId=null, expT=null, pendingSave=false, applying=false, btn, saveBtn, st;
+  function say(t,warn){ if(st){ st.textContent=t; st.style.color=warn?'#f0b27a':'#9fb0c8'; } }
+  function setConnected(on){
+    if(!on) token=null;
+    if(btn){ btn.textContent=on?'Verbunden':'Google verbinden'; btn.disabled=!!on; }
+  }
+  function notConnected(){
+    setConnected(false); pendingSave=false;
+    say('Nicht verbunden: „Google verbinden“ tippen. Ohne Verbindung wird nichts gespeichert.',true);
+  }
+  function drive(url,opt){
+    opt=opt||{}; opt.headers=Object.assign({Authorization:'Bearer '+token},opt.headers||{});
+    return fetch(url,opt).then(function(r){
+      if(r.status===401){ var e=new Error('Anmeldung abgelaufen'); e.auth=true; throw e; }
+      if(!r.ok) throw new Error('Drive HTTP '+r.status);
+      return r.status===204?null:r.json();
+    });
+  }
+  function findFile(){
+    if(fileId) return Promise.resolve(fileId);
+    return drive('https://www.googleapis.com/drive/v3/files?spaces=drive&fields=files(id,modifiedTime)&orderBy=modifiedTime desc&q='+encodeURIComponent("name='"+SYNCFILE+"' and trashed=false"))
+      .then(function(r){ fileId=(r.files&&r.files[0]&&r.files[0].id)||null; return fileId; });
+  }
+  function hhmm(){ return new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}); }
+  // Manuell speichern: der aktuelle Stand ersetzt die Drive-Datei.
+  function push(){
+    if(!token){ notConnected(); return Promise.resolve(); }
+    var body=JSON.stringify({version:1,hinweis:'Jarvis-Diagramm, Stand des Editors',at:Date.now(),model:M});
+    say('Speichere …');
+    if(saveBtn) saveBtn.disabled=true;
+    return findFile().then(function(id){
+      if(id) return drive('https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body:body});
+      var b='jarvis'+Date.now();
+      var multi='--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:SYNCFILE,mimeType:'application/json'})
+        +'\r\n--'+b+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+b+'--';
+      return drive('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:multi})
+        .then(function(r){ fileId=r.id; });
+    }).then(function(){ localStorage.setItem(AT,String(Date.now())); say('Gespeichert um '+hhmm()+' · alle Geräte laden diesen Stand'); })
+      .catch(function(e){ if(e.auth) notConnected(); else say('Speichern fehlgeschlagen: '+e.message,true); })
+      .then(function(){ if(saveBtn) saveBtn.disabled=false; });
+  }
+  // Öffnen oder Verbinden: immer die Drive-Datei laden, wenn sie existiert.
+  function pull(){
+    say('Lade Stand aus Drive …');
+    return findFile().then(function(id){
+      if(!id){ say('Verbunden · noch keine Datei in Drive. „Speichern“ legt sie an.'); return; }
+      return drive('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media').then(function(r){
+        if(r && r.model && valid(r.model)){
+          applying=true; M=migrate(r.model); H=[]; F=[];
+          localStorage.setItem(KEY,JSON.stringify(Object.assign({defh:DEFH},M))); localStorage.setItem(AT,String(Number(r.at)||Date.now()));
+          render(); panel(); ui(); applying=false;
+          say('Verbunden · Stand aus Drive geladen');
+        } else say('Verbunden · Datei in Drive ist leer oder unlesbar',true);
+      });
+    }).catch(function(e){ applying=false; if(e.auth) notConnected(); else say('Laden fehlgeschlagen: '+e.message,true); });
+  }
+  // Kein automatisches Speichern mehr: Änderungen gehen nur über den Knopf „Speichern“.
+  window.JarvisDiagramSave=function(){};
+  function loadGis(cb){
+    if(window.google&&google.accounts){ return cb(); }
+    var s=document.createElement('script'); s.src='https://accounts.google.com/gsi/client'; s.async=true;
+    s.onload=cb; s.onerror=function(){ notConnected(); }; document.head.appendChild(s);
+  }
+  function connect(){
+    loadGis(function(){
+      if(!client){
+        client=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,
+          callback:function(r){
+            if(r.error){ notConnected(); return; }
+            token=r.access_token; localStorage.setItem(ON,'1'); setConnected(true);
+            clearTimeout(expT); expT=setTimeout(connect,Math.max(60,(Number(r.expires_in)||3600)-300)*1000);
+            if(pendingSave){ pendingSave=false; push(); } else pull();
+          },
+          error_callback:function(){ notConnected(); }
+        });
+      }
+      say('Warte auf Google …');
+      client.requestAccessToken({prompt:''});
+    });
+  }
+  btn=document.createElement('button'); btn.type='button'; btn.textContent='Google verbinden';
+  btn.addEventListener('click',connect);
+  saveBtn=document.getElementById('bSave');
+  if(saveBtn) saveBtn.addEventListener('click',function(){
+    if(!token){ pendingSave=true; connect(); return; }
+    push();
+  });
+  st=document.createElement('span'); st.setAttribute('role','status');
+  st.style.cssText='font:.8rem system-ui;color:#9fb0c8;align-self:center;max-width:100%';
+  var host=document.querySelector('.bar');
+  if(host){ host.appendChild(btn); host.appendChild(st); }
+  notConnected();
+  // Beim Öffnen: war Google auf diesem Gerät schon verbunden, still wieder verbinden und die Drive-Datei laden.
+  if(localStorage.getItem(ON)==='1'){ connect(); }
+})();
+})();
+
+</script>
+
+
+</body>
+</html>
