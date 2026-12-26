@@ -1,0 +1,2029 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#191919">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jarvis">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Jarvis</title>
+<meta name="claude:search" content="Persönliches Tages-Dashboard im Stil eines KI-Assistenten, das jeden Morgen automatisch aus Kalender und Postfach neu befüllt wird. Zeigt den aktuellen und nächsten Termin mit Countdown, einen Tageszeitstrahl, wichtige Mails, Aufgaben zum Abhaken und anstehende Prüfungen. Dunkle und helle Darstellung mit Cyan-Akzent, Kacheln im Raster, ähnlich einem Morgenbriefing oder Home-Dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Design: dunkles Notion-Design. Inter, eine blaue Akzentfarbe, Radius 12 px.
+   Handy: eine Spalte, Tab-Leiste unten am Daumen; ab 700px Tab-Leiste oben; ab 960px Raster mit 3 Spalten.
+   Karten mit Klasse "clk" klappen beim Antippen auf (versteckter Teil steht in ".more"). */
+:root{
+  --bg:#191919;
+  --surface:#202020;
+  --surface-2:#191919;
+  --hover:#262626;
+  --ink:#ebebea;
+  --ink-2:#c8c7c4;
+  --muted:#9b9a97;
+  --faint:#8a8986;
+  --line:#2f2f2f;
+  --accent:#5aa9f0;
+  --accent-press:#3d8ad6;
+  --accent-soft:rgba(90,169,240,.16);
+  --ok:#6fc08f;
+  --warn:#e5a54a;
+  --crit:#f0786b;
+  --f-body:"Inter", -apple-system, system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
+  --f-display:var(--f-body);
+  --f-mono:var(--f-body);
+  --r:12px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  padding:env(safe-area-inset-top) 0 calc(88px + env(safe-area-inset-bottom))}
+[hidden]{display:none !important}
+h1,h2,h3{margin:0;text-wrap:balance}
+h1{font-size:26px;line-height:1.15;font-weight:700;letter-spacing:-.6px}
+h2{font-size:15px;font-weight:600;letter-spacing:-.1px;display:flex;align-items:center;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+h3{font-size:13px;font-weight:600;color:var(--muted);margin:22px 0 8px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.muted{color:var(--muted)}
+.mono{font-variant-numeric:tabular-nums}
+.empty{color:var(--muted);font-size:14px;margin:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Raster und Karten */
+.wrap{max-width:1040px;margin:0 auto;padding:16px 14px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:700px){ .wrap{padding:24px 20px;gap:20px} }
+@media (min-width:960px){
+  .wrap{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .span-2{grid-column:span 2}
+  .span-3{grid-column:1 / -1}
+}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;min-width:0}
+@media (min-width:700px){ .card{padding:22px 24px} }
+.count{font-size:12px;font-weight:600;color:var(--ink-2);background:var(--bg);border-radius:999px;padding:1px 9px;font-variant-numeric:tabular-nums}
+.stamp{font-size:13px;color:var(--muted);font-weight:400}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--bg);color:var(--ink-2);white-space:nowrap}
+.pill.acc{background:var(--accent-soft);color:var(--accent)}
+.pill.ok{background:rgba(111,192,143,.16);color:var(--ok)}
+.pill.warn{background:rgba(229,165,74,.16);color:var(--warn)}
+.pill.crit{background:rgba(240,120,107,.16);color:var(--crit)}
+.gain,.pos{color:var(--ok)}
+.loss,.neg{color:var(--crit)}
+
+/* Knöpfe */
+button,.btn{font:inherit;font-size:14px;font-weight:500;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;
+  padding:6px 12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px}
+button:hover,.btn:hover{background:var(--hover);text-decoration:none}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.4;cursor:default;transform:none}
+button.primary,.btn.primary{background:var(--accent);border-color:var(--accent);color:#0b1a2a;border-radius:999px;padding:8px 18px;font-weight:600}
+button.primary:hover,.btn.primary:hover{background:var(--accent-press);border-color:var(--accent-press)}
+
+/* Aufklappbare Karten: die ganze Karte ist antippbar, kein extra Knopf */
+.clk{cursor:pointer;transition:border-color .15s;-webkit-tap-highlight-color:transparent}
+.clk:hover{border-color:var(--accent)}
+.clk .more{cursor:auto}
+.more{margin-top:18px}
+.chev{margin-left:auto;width:22px;height:22px;display:inline-grid;place-items:center;color:var(--muted);transition:transform .2s;flex:none}
+.chev::before{content:"";width:7px;height:7px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+.clk[aria-expanded="true"] .chev{transform:rotate(180deg)}
+
+/* Symbole vor Kartenüberschriften (gleiche Zeichen wie die Tab-Leiste) */
+.hico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--muted)}
+
+/* Wer Bewegung abschaltet (Systemeinstellung), bekommt keine Übergänge */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none !important;animation:none !important;scroll-behavior:auto !important}
+}
+
+/* Kopf */
+header.card{display:flex;align-items:center;gap:16px;flex-wrap:wrap;order:-4}
+.orb-link{display:block;flex:none;border-radius:12px}
+.orb{width:46px;height:46px;border-radius:12px;background:url(icon-192.png) center/cover no-repeat;box-shadow:0 0 0 1px var(--line);transition:transform .15s}
+.orb-link:hover .orb{transform:scale(1.05)}
+.head-txt{flex:1;min-width:200px}
+.eyebrow{font-size:12px;font-weight:600;color:var(--muted)}
+.head-txt h1{margin-top:2px}
+.head-txt .sub{color:var(--muted);font-size:13px;margin-top:4px}
+.head-tools{display:flex;gap:8px;align-items:center}
+.stale{color:var(--warn);font-weight:600}
+#gBtn.on{border-color:var(--ok);color:var(--ok)}
+#gBtn.err{border-color:var(--warn);color:var(--warn)}
+
+/* Tabs: nur die Karten des gewählten Tabs sind sichtbar (Kopf immer) */
+.wrap > [data-tab]{display:none}
+.wrap[data-view="heute"] > [data-tab~="heute"],
+.wrap[data-view="termine"] > [data-tab~="termine"],
+.wrap[data-view="mails"] > [data-tab~="mails"],
+.wrap[data-view="sport"] > [data-tab~="sport"],
+.wrap[data-view="depot"] > [data-tab~="depot"],
+.wrap[data-view="fokus"] > [data-tab~="fokus"],
+.wrap[data-view="vertraege"] > [data-tab~="vertraege"],
+.wrap[data-view="links"] > [data-tab~="links"]{display:block}
+.tabs{order:-3;position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;margin:0;background:rgba(25,25,25,.96);border-top:1px solid var(--line);
+  padding:6px 4px calc(6px + env(safe-area-inset-bottom));-webkit-backdrop-filter:saturate(1.4) blur(10px);backdrop-filter:saturate(1.4) blur(10px)}
+.tabs a{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:6px 1px;border-radius:8px;
+  color:var(--muted);text-decoration:none;font-size:10.5px;font-weight:500;position:relative;-webkit-tap-highlight-color:transparent}
+.tabs svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs a[aria-current="page"]{color:var(--accent);font-weight:600;background:var(--accent-soft)}
+.tabs a:hover{background:var(--hover);text-decoration:none}
+.tabs a[aria-current="page"]:hover{background:var(--accent-soft)}
+.tabs .badge{position:absolute;top:3px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--accent);color:#0b1a2a;
+  font-size:10.5px;font-weight:700;line-height:17px;text-align:center}
+.tabs .badge.warn{background:var(--warn)}
+.tabs .badge:empty{display:none}
+@media (min-width:700px){
+  body{padding-bottom:24px}
+  .tabs{position:sticky;top:8px;bottom:auto;border:1px solid var(--line);border-radius:var(--r);background:rgba(32,32,32,.96);justify-content:center;gap:4px;padding:6px}
+  .tabs a{flex:0 1 auto;flex-direction:row;min-height:36px;padding:6px 14px;font-size:14px;gap:8px}
+  .tabs svg{display:none}
+  .tabs .badge{position:static}
+}
+.card-link{font-size:13px;font-weight:500;color:var(--accent);text-decoration:none}
+.card-link:hover{text-decoration:underline}
+.card-links{margin-left:auto;display:inline-flex;gap:12px;flex-wrap:wrap}
+
+/* Heute: Kacheln */
+.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (min-width:700px){ .quick{grid-template-columns:repeat(4,minmax(0,1fr))} }
+.quick a{display:block;padding:14px 16px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--bg);min-width:0}
+.quick a:hover{border-color:var(--accent);text-decoration:none}
+.quick b{display:block;font-size:22px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.quick span{font-size:13px;color:var(--muted)}
+
+/* Jetzt / Als Nächstes */
+.now{display:flex;gap:18px;align-items:center}
+.ring{flex:none;width:88px;height:88px}
+.ring circle{fill:none;stroke-width:6}
+.ring .track{stroke:var(--bg)}
+.ring .bar{stroke:var(--accent);stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%}
+.ring text{fill:var(--ink);font-family:var(--f-body);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.ring .lbl{fill:var(--muted);font-size:8px;font-weight:500;letter-spacing:.06em}
+.now-label{font-size:12px;font-weight:600;color:var(--accent)}
+.now-title{font-size:19px;font-weight:600;line-height:1.25;margin:2px 0;letter-spacing:-.2px}
+.now-meta{color:var(--muted);font-size:14px}
+.next-line{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--ink-2)}
+.next-line:empty{display:none}
+
+/* Listen: Aufgaben, Gewohnheiten */
+.tasks{list-style:none;margin:0;padding:0}
+.tasks li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.tasks li:first-child{border-top:0;padding-top:0}
+.tasks li.done .t-title{color:var(--faint);text-decoration:line-through}
+.tasks li.gone{display:none}
+.tasks input{width:24px;height:24px;margin:0;accent-color:var(--accent);flex:none}
+.tasks label{flex:1;min-width:0}
+.tasks a{font-size:13px}
+.t-title{font-weight:500}
+.t-why{font-size:13px;color:var(--muted)}
+.age{color:var(--warn);font-size:12px;margin-top:2px}
+.tasks .streak{font-size:12px;color:var(--muted);white-space:nowrap;margin-left:auto}
+
+/* Fokus-Timer */
+.focus-time{font-size:44px;font-weight:700;letter-spacing:-1px;font-variant-numeric:tabular-nums;line-height:1.1}
+.focus-time.running{color:var(--accent)}
+.focus-meta{color:var(--muted);font-size:14px;margin:6px 0 0}
+.focus-btns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+
+/* Zeitstrahl */
+.tl{list-style:none;margin:0;padding:0;position:relative}
+.tl li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line);position:relative}
+.tl li:first-child{border-top:0;padding-top:0}
+.tl .time{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tl .ev{display:flex;gap:4px 8px;align-items:baseline;flex-wrap:wrap;min-width:0}
+.tl .ev .t-title{font-weight:600}
+.tl .kind{font-size:12px;border-radius:999px;padding:0 8px;background:var(--bg);color:var(--muted)}
+.tl li.past{opacity:.5}
+.tl li.current .time{color:var(--accent);font-weight:600}
+.tl li.current .t-title{color:var(--accent)}
+.tl .nowmark{position:absolute;left:0;right:0;height:2px;background:var(--accent);border-radius:2px}
+.ahead{list-style:none;margin:0;padding:0}
+.ahead li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+.ahead li:first-child{border-top:0;padding-top:0}
+.ahead .mono{font-size:14px}
+
+/* Prüfungen */
+.dl{list-style:none;margin:0;padding:0}
+.dl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.dl li:first-child{border-top:0;padding-top:0}
+.dl .t-title{font-weight:600}
+.dl .days{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.dl li.soon .days{background:rgba(229,165,74,.16);color:var(--warn)}
+.dl li.crit .days{background:rgba(240,120,107,.16);color:var(--crit)}
+.dl .bar{grid-column:1 / -1;height:4px;border-radius:2px;background:var(--bg);overflow:hidden}
+.dl .bar span{display:block;height:100%;background:var(--accent)}
+.dl li.soon .bar span{background:var(--warn)}
+.dl li.crit .bar span{background:var(--crit)}
+
+/* Verträge (Logik in vertraege.js) */
+.vt-betrag{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vt-betrag b{font-weight:600}
+.vt-betrag small{display:block;font-size:12px;color:var(--muted)}
+
+/* Mails */
+.mail{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);min-width:0}
+.mail-warn{margin:0 0 14px;padding:10px 14px;border-radius:8px;background:rgba(229,165,74,.12);color:var(--ink-2);font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.live-st{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.live-st .live-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mail-boxes{display:flex;gap:8px;flex-wrap:wrap}
+.mail-box-btn{font-size:13px;min-height:32px;padding:4px 12px;border-radius:999px}
+.mail-box-btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.mail-groups{display:grid;gap:10px;margin-top:6px}
+.mail-group{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.mail-group summary{cursor:pointer;font-weight:600;list-style:none;display:flex;align-items:center;gap:8px}
+.mail-group summary::-webkit-details-marker{display:none}
+.mail-group summary::after{content:"";margin-left:auto;width:7px;height:7px;border-right:1.8px solid var(--muted);border-bottom:1.8px solid var(--muted);transform:rotate(45deg);transition:transform .2s}
+.mail-group[open] summary::after{transform:rotate(225deg)}
+.mail-group summary .count-tag{font-weight:400;color:var(--muted)}
+.mail-group.none summary{color:var(--muted);font-weight:500}
+.mail-group.g-heute summary .from{color:var(--crit)}
+.mail-group.g-antwort summary .from{color:var(--warn)}
+.mail-group.g-warten summary .from{color:var(--accent)}
+.mail-group.none summary .from{color:var(--muted)}
+.mail-expl{margin:6px 0 4px;font-size:13px;color:var(--muted)}
+.mail-sum{margin:0;font-size:14px}
+.mail-list{margin:8px 0 2px;padding-left:0;list-style:none;display:grid;gap:0}
+.mail-row{padding:12px 0;border-top:1px solid var(--line);min-width:0}
+.mail-row:first-child{border-top:0}
+.mail-row.done{opacity:.55}
+.mail-group,.mail-list,.mail-row,.mail-line{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.mail-line{font-size:14px;color:var(--ink-2)}
+.mail-line .from{font-weight:600;color:var(--ink)}
+.mail-line a.from{color:var(--ink)}
+.mail-line a.from:hover{color:var(--accent)}
+.unread-tag{margin-left:6px;font-size:11px;font-weight:600;color:var(--accent)}
+.src-tag,.q-tag{display:inline-block;font-size:11px;font-weight:600;line-height:1.6;border-radius:6px;padding:0 6px;background:var(--surface);color:var(--muted);vertical-align:1px}
+.src-tag{margin-right:8px}
+.q-tag{margin-left:6px}
+.q-KI{color:var(--accent);background:var(--accent-soft)}
+.q-Du{color:var(--ok);background:rgba(111,192,143,.16)}
+.mail-subj{margin-top:4px;min-width:0;overflow-wrap:anywhere;font-size:13px;color:var(--muted)}
+.mail-subj .bt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;color:var(--ink-2)}
+.mail-subj .kurz{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px}
+.mail-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.mail-ask{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}
+.mini{font-size:13px;min-height:30px;padding:3px 10px}
+a.mini-link{border-color:var(--accent);color:var(--accent)}
+select.mini{font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+.mail-err{color:var(--crit);font-size:13px;margin-left:6px}
+.mail-note{font-size:12px;color:var(--faint);margin:6px 0 0}
+
+/* Links-Tab */
+.sub-h{margin:22px 0 10px;font-size:13px;color:var(--muted);font-weight:600}
+.sub-h:first-child{margin-top:0}
+.lgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.lnk{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:10px;background:var(--bg);color:var(--ink);text-decoration:none;border:1px solid var(--line)}
+a.lnk:hover,a.lnk:focus-visible{border-color:var(--accent);text-decoration:none}
+.lnk .l-title{font-weight:600}
+.lnk .l-note{font-size:13px;color:var(--muted)}
+.lnk.off{opacity:.55}
+
+/* Kennzahlen */
+.kpis,.fit{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:700px){ .kpis,.fit{grid-template-columns:repeat(4,minmax(0,1fr))} .kpis.three{grid-template-columns:repeat(3,minmax(0,1fr))} .kpis.two{grid-template-columns:repeat(2,minmax(0,1fr))} }
+.kpis+.kpis{margin-top:12px}
+.k{background:var(--bg);border-radius:10px;padding:14px 16px;min-width:0;display:flex;flex-direction:column}
+.k b{order:1;font-size:22px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums;line-height:1.3;overflow-wrap:anywhere}
+.k small{order:2;font-size:13px;color:var(--muted)}
+.k .sub{order:3;font-size:12px;color:var(--faint);margin-top:2px}
+.k.ok b{color:var(--ok)}
+.k.warn b{color:var(--warn)}
+.k.loss b{color:var(--crit)}
+.more .fit b{font-size:18px}
+.tgl{cursor:pointer;align-self:flex-start;border-bottom:1px dashed currentColor;-webkit-tap-highlight-color:transparent}
+
+/* Diagramme */
+.fit-charts{display:grid;gap:14px;margin-top:16px}
+@media (min-width:960px){ .fit-charts{grid-template-columns:1fr 1fr} }
+.fit-chart{background:var(--bg);border-radius:10px;padding:14px 16px;min-width:0}
+.fit-chart h3{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.fit-chart h3 .muted{font-weight:400}
+.chart{display:block;width:100%;height:auto;overflow:visible}
+.chart text{fill:var(--muted);font-family:var(--f-body);font-variant-numeric:tabular-nums}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .ref{stroke:#b8b7b4;stroke-width:1.5;stroke-dasharray:5 5;fill:none}
+.chart .zone{fill:var(--ok);opacity:.12}
+.chart .zero{stroke:var(--faint);stroke-width:1}
+.chart .line{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.chart .area{fill:var(--accent);opacity:.08}
+.chart .bar{fill:var(--accent);opacity:.6}
+.chart .bar.last{opacity:1}
+.chart .bar.part{opacity:.3}
+.chart .dot{fill:var(--accent)}
+.chart .dot.sel{stroke:var(--ink);stroke-width:2}
+.chart .hit{fill:transparent;cursor:pointer}
+.chart .val{fill:var(--ink);font-weight:600}
+.fit-note{color:var(--muted);font-size:13px;margin:12px 0 0}
+.abend-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 0}
+.abend-lab{width:78px;font-size:13px;color:var(--muted)}
+.abend-btn{min-width:40px;min-height:36px}
+.abend-btn[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.fit-lead{margin:0 0 12px;color:var(--ink-2)}
+.fit-lead b{font-variant-numeric:tabular-nums;color:var(--ink)}
+.fit-tip{color:var(--muted);font-size:13px;margin:6px 0 0;min-height:1.3em}
+.fit-kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:16px 0 0;font-size:14px}
+.fit-kv dt{color:var(--muted)}
+.fit-kv dd{margin:0;overflow-wrap:anywhere}
+
+/* Depot (Logik in depot.js, Zahlen aus tools/depot-rechnen.mjs) */
+.sigs{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.sig{border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0;background:var(--bg)}
+.sig.done{opacity:.7}
+.sig.hot{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.sig.hot.sell{border-color:var(--crit);box-shadow:0 0 0 3px rgba(240,120,107,.16)}
+.sig.hot.buy{border-color:var(--ok);box-shadow:0 0 0 3px rgba(111,192,143,.16)}
+.sig-nm{font-weight:600;overflow-wrap:anywhere}
+.sig-meta{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sig p{margin:0;font-size:14px;color:var(--ink-2);overflow-wrap:anywhere}
+.trd ul{margin:4px 0 0;padding-left:1.1em;font-size:14px;color:var(--ink-2)}
+.trd li{margin:3px 0;overflow-wrap:anywhere}
+.lv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border-radius:8px;overflow:hidden}
+.lv div{background:var(--surface);padding:8px 10px;min-width:0}
+.lv small{display:block;color:var(--muted);font-size:11px}
+.lv b{font-variant-numeric:tabular-nums;font-size:14px;font-weight:600}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--surface);color:var(--ink-2);white-space:nowrap}
+.tag.gain{color:var(--ok);background:rgba(111,192,143,.16)}
+.tag.loss{color:var(--crit);background:rgba(240,120,107,.16)}
+.tag.warn{color:var(--warn);background:rgba(229,165,74,.16)}
+.tag.acc{color:var(--accent);background:var(--accent-soft)}
+.trd-lauf.rot{border-color:var(--crit);background:rgba(240,120,107,.08)}
+.trd-lauf strong{display:block;margin-bottom:4px}
+.trd-lauf p{margin:2px 0}
+.head-txt .lauf-warn{color:var(--crit)}
+.trd-table{overflow-x:auto}
+.trd-table table{border-collapse:collapse;width:100%;font-size:14px}
+.trd-table th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.trd-table th.r{text-align:right}
+.trd-table td{padding:10px 6px;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+.trd-table td.r{text-align:right}
+.trd-table tr.sum td{font-weight:700;border-bottom:0}
+.trd-txt{white-space:pre-wrap;margin:0;max-width:75ch;overflow-wrap:anywhere;line-height:1.5;color:var(--ink-2);font-size:14px}
+.trd details{margin-top:8px}
+details.sig{display:block;border:0;border-top:1px solid var(--line);border-radius:0;padding:8px 0;background:none;box-shadow:none}
+details.sig:first-child{border-top:0;padding-top:0}
+details.sig.hot{border-left:3px solid var(--accent);padding-left:10px;border-top:1px solid var(--line)}
+details.sig.hot.buy{border-left-color:var(--ok)}
+details.sig.hot.sell{border-left-color:var(--crit)}
+details.sig>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+details.sig>summary::-webkit-details-marker{display:none}
+details.sig>summary::after{content:"▾";color:var(--muted);margin-left:auto;font-size:12px}
+details.sig[open]>summary::after{content:"▴"}
+details.sig .sig-nm{font-weight:600;font-size:15px}
+details.sig .sig-kurz{color:var(--muted);font-size:13px;width:100%}
+details.sig .sig-body{padding-top:8px}
+.ampel-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.ampel-row:first-child{border-top:0}
+.ampel-row small{display:block;color:var(--muted)}
+.ampel-dot{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line);display:inline-block}
+.ampel-dot.gruen{background:var(--ok);border-color:var(--ok)}
+.ampel-dot.rot{background:var(--crit);border-color:var(--crit)}
+.ampel-txt{font-size:14px;color:var(--ink-2);min-width:60px;text-align:right}
+.trd-table tr.clk-row{cursor:pointer}
+.trd-table tr.clk-row:hover td,.trd-table tr.clk-row:focus td{background:var(--hover)}
+.trd-dlg{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);width:min(640px,94vw);max-height:88vh;padding:0}
+.trd-dlg::backdrop{background:rgba(0,0,0,.6)}
+.trd-dlg-kopf{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface)}
+.trd-dlg-kopf h2{margin:0;font-size:17px}
+.trd-dlg-zu{min-height:36px}
+.dd-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 22px}
+@media (min-width:480px){ .dd-kpis{grid-template-columns:repeat(4,minmax(0,1fr))} }
+.dd-kpi{background:var(--bg);border-radius:10px;padding:10px 12px;min-width:0}
+.dd-kpi small{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+.dd-kpi b{display:block;font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:break-word}
+.dd-kpi.pos b,.dd-kpi.gain b{color:var(--ok)}
+.dd-kpi.neg b,.dd-kpi.loss b{color:var(--crit)}
+.dd-sec{margin:0 0 22px}
+.dd-sec:last-child{margin-bottom:0}
+.dd-sec h3{margin:0 0 10px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.dd-dl{display:grid;grid-template-columns:118px minmax(0,1fr);gap:10px 16px;margin:0;font-size:14px}
+.dd-dl dt{color:var(--muted)}
+.dd-dl dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media (min-width:480px){ .dd-dl{grid-template-columns:150px minmax(0,1fr)} }
+.dd-text{margin:0;max-width:65ch;line-height:1.5;color:var(--ink-2);font-size:14px;overflow-wrap:anywhere}
+#trdPos tr.clk-row{cursor:pointer}
+#trdPos tr.clk-row:hover td,#trdPos tr.clk-row:focus td{background:var(--hover)}
+.dd-kpi.alt b{color:var(--warn)}
+#trdPos td.kurs-alt{color:var(--warn);font-weight:600}
+#trdDetailBody{padding:12px 16px 18px;overflow:auto;max-height:calc(88vh - 60px)}
+.trd details summary{cursor:pointer;color:var(--muted);font-size:14px}
+.trd-calbar{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.trd-calbar b{min-width:150px;text-align:center}
+.trd-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.trd-cal .dow{font-size:11px;font-weight:600;color:var(--muted);text-align:center;padding:4px 0}
+.trd-cal .day{min-height:56px;background:var(--bg);border-radius:8px;padding:6px;min-width:0;font-variant-numeric:tabular-nums}
+.trd-cal .day small{display:block;color:var(--faint);font-size:11px}
+.trd-cal .day b{display:block;font-size:12px;margin-top:4px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.trd-cal .day.win{background:rgba(111,192,143,.14)}.trd-cal .day.loss{background:rgba(240,120,107,.14)}
+.trd-cal .day.off{background:transparent}.trd-cal .day.hit{cursor:pointer}.trd-cal .day.sel{outline:2px solid var(--accent)}
+.trd-seg.trd-filter{margin:0 0 8px;flex-wrap:wrap}.muted{color:var(--muted)}
+.trd-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:14px}.trd-head h2{margin:0}
+.lamps{display:flex;gap:14px;align-items:center;font-size:12px;color:var(--muted)}.lamp{display:inline-flex;align-items:center;gap:6px}.lamps .ampel-dot{width:12px;height:12px}
+.contents{display:contents}.jtiles{margin-bottom:6px}.trd-journal{margin-top:18px}.trd-journal h3{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 6px}
+.trd-seg{display:inline-flex;gap:4px;margin-left:auto}
+.trd-seg button{font-size:12px;min-height:28px;padding:2px 10px}
+.trd-seg button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.placeholder{border:1px dashed var(--line);border-radius:10px;padding:16px;color:var(--muted);font-size:14px}
+
+/* Sperrbildschirm */
+.lock{min-height:80vh;display:grid;place-items:center;padding:16px}
+.lock-card{width:min(360px,100%);display:grid;gap:10px;justify-items:start}
+.lock-card h1{font-size:24px}
+.lock-card label{font-size:14px;color:var(--muted)}
+.lock-card input[type=password]{width:100%;font:inherit;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.lock-card .remember{display:flex;gap:8px;align-items:center}
+.lock-card .remember input{accent-color:var(--accent)}
+.lock-err{color:var(--crit);margin:0;min-height:1.2em;font-size:14px}
+</style>
+</head>
+<body>
+
+
+<main class="wrap" id="app" data-view="heute">
+  <header class="card span-3">
+    <a class="orb-link" id="orbLink" target="_blank" rel="noopener" title="Mit Jarvis reden"><div class="orb" id="orb" data-state="ok" role="img" aria-label="Status des Morgenlaufs"></div></a>
+    <div class="head-txt">
+      <div class="eyebrow" id="dateline"></div>
+      <h1 id="greeting">Guten Morgen</h1>
+      <div class="sub" id="errLine" role="alert" hidden></div>
+      <div class="sub lauf-warn" id="laufWarn" role="alert" hidden></div>
+    </div>
+    <div class="head-tools">
+      <button type="button" id="gBtn" hidden title="Kalender und Gmail live von Google laden">Google verbinden</button>
+    </div>
+  </header>
+
+  <nav class="tabs span-3" id="tabs" aria-label="Bereiche">
+    <a href="#heute" data-go="heute"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Heute</span></a>
+    <a href="#termine" data-go="termine"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Termine</span></a>
+    <a href="#mails" data-go="mails"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Mails</span><span class="badge" id="bMails"></span></a>
+    <a href="#sport" data-go="sport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg><span>Sport</span></a>
+    <a href="#depot" data-go="depot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-5 4 4 8-8"/><path d="M15 8h5v5"/></svg><span>Depot</span><span class="badge warn" id="bDepot"></span></a>
+    <a href="#vertraege" data-go="vertraege"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Verträge</span></a>
+    <a href="#fokus" data-go="fokus"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Fokus</span></a>
+    <a href="#links" data-go="links"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Links</span></a>
+  </nav>
+
+  <nav class="card span-3" data-tab="heute" aria-label="Auf einen Blick">
+    <div class="quick">
+      <a href="#termine"><b id="qEvV">0</b><span>Termine heute</span></a>
+      <a href="#mails"><b id="qMailsV">0</b><span>Mails offen</span></a>
+      <a href="#fokus"><b id="qHabV">0</b><span>Gewohnheiten offen</span></a>
+      <a href="#depot"><b id="qDepV">0</b><span>Offene Signale im Depot</span></a>
+    </div>
+  </nav>
+
+  <section class="card span-2" data-tab="heute" aria-label="Aktuell">
+    <h2><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Aktuell</h2>
+    <div class="now">
+      <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="track" cx="50" cy="50" r="42"></circle>
+        <circle class="bar" id="ringBar" cx="50" cy="50" r="42" stroke-dasharray="263.9" stroke-dashoffset="263.9"></circle>
+        <text id="ringTxt" x="50" y="52" text-anchor="middle">--:--</text>
+        <text class="lbl" id="ringLbl" x="50" y="66" text-anchor="middle">NOCH</text>
+      </svg>
+      <div>
+        <div class="now-label" id="nowLabel">Als Nächstes</div>
+        <div class="now-title" id="nowTitle">–</div>
+        <div class="now-meta mono" id="nowMeta"></div>
+      </div>
+    </div>
+    <div class="next-line" id="nextLine"></div>
+  </section>
+
+  <section class="card" data-tab="heute" aria-label="Wichtig heute">
+    <h2>Wichtig heute <span class="count" id="tomCount">0</span></h2>
+    <ul class="tasks" id="tasks"></ul>
+    <p class="empty" id="tasksEmpty" hidden>Alles erledigt.</p>
+  </section>
+
+  <section class="card span-2" data-tab="heute" id="wochenCard" aria-label="Wochenrückblick" hidden>
+    <h2>Wochenrückblick</h2>
+    <div id="wochenBody"></div>
+  </section>
+
+  <section class="card span-3" data-tab="heute" aria-label="Läufe">
+    <details><summary>Läufe <span class="muted" id="laufKurz"></span></summary><div id="laufListe"></div></details>
+  </section>
+
+  <!-- Tab Termine -->
+  <section class="card span-2" data-tab="termine" aria-label="Termine heute">
+    <h2><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Termine heute</h2>
+    <ul class="tl" id="timeline"></ul>
+  </section>
+
+  <section class="card" data-tab="termine" aria-label="Morgen" id="morgen">
+    <h2><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Morgen <span class="card-links"><a class="card-link" id="calLink" target="_blank" rel="noopener" hidden>Kalender öffnen ↗</a></span></h2>
+    <div id="tomorrow"></div>
+  </section>
+
+  <section class="card span-3" data-tab="termine" aria-label="Prüfungen und Abgaben">
+    <h2><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Prüfungen &amp; Abgaben</h2>
+    <ul class="dl" id="deadlines"></ul>
+  </section>
+
+  <!-- Tab Mails -->
+  <section class="card span-3" data-tab="mails" aria-label="Mails">
+    <h2><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Mails <span class="count" id="mailCount">0</span> <span class="card-links"><a class="card-link" id="gmailLink" target="_blank" rel="noopener" hidden>Gmail öffnen ↗</a> <a class="card-link" id="gmxLink" target="_blank" rel="noopener" hidden>GMX öffnen ↗</a></span></h2>
+    <p class="mail-warn" id="mailGoogle" role="status" hidden></p>
+    <div class="mail" id="mails"></div>
+  </section>
+
+  <!-- Tab Sport -->
+  <section class="card span-3 clk" data-tab="sport" id="bodyCard" aria-label="Gewicht und Ernährung" hidden>
+    <h2><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>Gewicht &amp; Ernährung <span class="stamp" id="bodyMeta"></span><span class="chev" aria-hidden="true"></span></h2>
+    <div class="kpis three" id="bodyTop"></div>
+    <div class="more" hidden>
+      <p class="fit-lead" id="bodyLead"></p>
+      <div class="fit" id="body"></div>
+      <div class="fit-charts" style="grid-template-columns:minmax(0,1fr)">
+        <div class="fit-chart"><h3>Trendgewicht und Zielpfad <span class="muted" id="bodyPathLbl"></span></h3><div id="bodyChart"></div><p class="fit-tip" id="bodyTip">Punkt antippen für Details.</p></div>
+      </div>
+      <div class="fit-charts" id="kcalBox" style="grid-template-columns:minmax(0,1fr)" hidden>
+        <div class="fit-chart"><h3>Kalorien pro Tag, letzte 2 Wochen <span class="muted">(gestrichelt: Tagesziel)</span></h3><div id="kcalChart"></div></div>
+      </div>
+      <dl class="fit-kv" id="bodyEval"></dl>
+      <p class="fit-note" id="bodyNote"></p>
+    </div>
+  </section>
+
+  <section class="card span-3 clk" data-tab="sport" id="fitCard" aria-label="Training">
+    <h2><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>Training <span class="stamp" id="fitMeta"></span><span class="chev" aria-hidden="true"></span></h2>
+    <div class="kpis two" id="fitTop"><p class="empty">Keine Trainingsdaten vorhanden.</p></div>
+    <div class="kpis two" id="fitTop2"></div>
+    <p class="fit-note" id="fitNote" hidden></p>
+    <div class="more" hidden>
+      <div class="fit" id="fit"></div>
+      <div class="fit-charts" id="fitCharts" hidden>
+        <div class="fit-chart"><h3>Einheiten pro Woche <span class="muted">(8 Wochen, gestrichelt: Plan 3)</span></h3><div id="fitChartSessions"></div></div>
+        <div class="fit-chart"><h3>Volumen pro Woche in Tonnen <span class="muted">(8 Wochen, ohne Aufwärmsätze)</span></h3><div id="fitChartVolume"></div></div>
+      </div>
+      <div class="fit-charts" id="trendCharts" hidden>
+        <div class="fit-chart"><h3>Form (TSB) in % <span class="muted">(4 Wochen, grün: gute Aufbauzone)</span></h3><div id="fitChartTsb"></div><p class="fit-tip" id="tsbTip">Punkt antippen für Details.</p></div>
+        <div class="fit-chart"><h3>Volumen-ACWR <span class="muted">(4 Wochen, grün: 0,8 bis 1,3)</span></h3><div id="fitChartAcwr"></div><p class="fit-tip" id="acwrTip">Punkt antippen für Details.</p></div>
+      </div>
+    </div>
+    <p class="fit-note" id="sperreNote" hidden></p>
+  </section>
+
+  <!-- Tab Depot -->
+  <section class="card span-3 trd" data-tab="depot" id="jCard" aria-label="Trading Journal">
+    <div class="trd-head"><h2>Trading Journal <span class="stamp" id="trdMeta"></span></h2><div class="lamps" id="jLamps" aria-label="Swing-Bot-Läufe"></div></div>
+    <div class="kpis jtiles">
+      <div class="contents" id="trdTop"></div>
+      <div class="contents" id="trdKpis"></div>
+      <div class="contents" id="jKpis"></div>
+    </div>
+    <div id="trdJournal" class="trd-journal"></div>
+  </section>
+
+  <section class="card span-3 trd trd-lauf" id="trdLauf" data-tab="depot" aria-label="Lauf-Status Swing-Bot" hidden></section>
+
+  <section class="card span-3 trd trd-alert" id="trdAlertCard" data-tab="depot" aria-label="Empfehlungen jetzt" hidden>
+    <h2>Jetzt handeln <span class="count" id="trdAlertCount">0</span></h2>
+    <div class="sigs" id="trdAlert"></div>
+  </section>
+
+  <section class="card span-3 trd" data-tab="depot" aria-label="Signale">
+    <h2>Signale <span class="count" id="trdSigCount">0</span>
+      <span class="trd-seg" id="trdSigSeg" role="group" aria-label="Signale filtern"><button type="button" data-k="open" aria-pressed="true">Offen</button><button type="button" data-k="done" aria-pressed="false">Erledigt</button><button type="button" data-k="all" aria-pressed="false">Alle</button></span></h2>
+    <p class="sig-meta" id="trdGeld" hidden></p>
+    <div class="sigs" id="trdSigs"></div>
+  </section>
+
+  <section class="card span-3 trd" data-tab="depot" aria-label="Offene Positionen">
+    <h2>Offene Positionen <span class="count" id="trdPosCount">0</span></h2>
+    <div class="trd-table" id="trdPos"></div>
+  </section>
+
+  <section class="card span-3 trd" data-tab="depot" aria-label="Kalender">
+    <h2>Kalender <span class="stamp">Gewinn netto am Tag des Schließens · Tippe auf einen Tag mit Trades</span></h2>
+    <div class="trd-calbar"><button type="button" id="trdCalPrev" aria-label="Vorheriger Monat">←</button><b id="trdCalMonth"></b><button type="button" id="trdCalNext" aria-label="Nächster Monat">→</button></div>
+    <div class="trd-cal" id="trdCal"></div>
+  </section>
+
+  <section class="card span-3 trd" data-tab="depot" aria-label="Abgeschlossene Trades">
+    <h2>Abgeschlossene Trades <span class="count" id="trdTrCount">0</span></h2>
+    <div class="trd-seg trd-filter" id="trdTrFilter" role="group" aria-label="Trades nach Setup filtern"></div>
+    <p class="sig-meta" id="trdDayFilter" hidden></p>
+    <div class="trd-table" id="trdTrades"></div>
+    <p class="sig-meta">Tippe auf einen Trade, dann siehst du alle Daten und die Analyse.</p>
+  </section>
+
+  <section class="card span-3 trd" data-tab="depot" id="papierCard" aria-label="Regelvergleich" hidden>
+    <h2>Regelvergleich auf dem Papier <span class="count" id="papierCount">0</span></h2>
+    <div class="trd-table" id="papierTab"></div>
+    <p class="sig-meta" id="papierNote"></p>
+  </section>
+
+  <section class="card span-3 trd" data-tab="depot" aria-label="Regeln">
+    <h2>Regeln &amp; Lehren</h2>
+    <details><summary>Grundregeln, Gebühren, Gewinnregeln und Lehren L1–L6 anzeigen</summary><p class="trd-txt" id="trdRules"></p></details>
+    <p class="fit-note">Eintragen und ändern über Jarvis im Chat, z. B. „Signal Airbus umgesetzt: 1,5 Stück zu 207,40“, „Signal ignorieren“, „Stop Bayer auf 56“ oder Trading-212-CSV hochladen. Keine Anlageberatung, Kurse können verzögert sein.</p>
+  </section>
+
+  <dialog id="trdDetail" class="trd-dlg" aria-labelledby="trdDetailTitel">
+    <div class="trd-dlg-kopf"><h2 id="trdDetailTitel"></h2><button type="button" id="trdDetailZu" class="trd-dlg-zu">Schließen</button></div>
+    <div id="trdDetailBody"></div>
+  </dialog>
+
+  <!-- Tab Verträge -->
+  <section class="card span-3" data-tab="vertraege" id="vtCard" aria-label="Verträge und Abos">
+    <h2><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>Verträge &amp; Abos <span class="stamp" id="vtStand"></span></h2>
+    <p class="empty" id="vtLeer" style="margin-bottom:14px">Noch keine Kontoexporte. Lege die CSV aus finanzblick in Google Drive in den Ordner Jarvis, Unterordner Haushaltsbuch, und lass ältere Dateien dort liegen. Verträge, die du schon kennst, kannst du Jarvis im Chat nennen.</p>
+    <div class="kpis" id="vtKpis"></div>
+    <p class="fit-note" id="vtHinweis"></p>
+  </section>
+
+  <section class="card span-3" data-tab="vertraege" id="vtFristCard" aria-label="Kündigungsfristen" hidden>
+    <h2>Kündigungsfristen</h2>
+    <ul class="dl" id="vtFristen"></ul>
+  </section>
+
+  <section class="card span-3" data-tab="vertraege" id="vtVertragCard" aria-label="Erkannte Verträge" hidden>
+    <h2>Verträge und Abos <span class="count" id="vtVertragN">0</span></h2>
+    <ul class="dl" id="vtVertrag"></ul>
+  </section>
+
+  <section class="card span-3" data-tab="vertraege" id="vtZahlungCard" aria-label="Weitere wiederkehrende Zahlungen" hidden>
+    <h2>Weitere wiederkehrende Zahlungen <span class="count" id="vtZahlungN">0</span></h2>
+    <ul class="dl" id="vtZahlung"></ul>
+  </section>
+
+  <section class="card span-3" data-tab="vertraege" id="vtBeendetCard" aria-label="Beendete Verträge" hidden>
+    <details><summary>Gekündigt oder evtl. beendet <span class="muted" id="vtBeendetN"></span></summary><ul class="dl" id="vtBeendet" style="margin-top:14px"></ul></details>
+  </section>
+
+  <!-- Tab Fokus -->
+  <section class="card" data-tab="fokus" aria-label="Gewohnheiten">
+    <h2><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Gewohnheiten <span class="count" id="habitCount">0</span></h2>
+    <ul class="tasks" id="habitList"></ul>
+    <p class="empty" id="habitEmpty" hidden>Noch keine Gewohnheiten eingetragen.</p>
+  </section>
+
+  <section class="card" data-tab="fokus" id="abendCard" aria-label="Abend-Check">
+    <h2><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>Abend-Check <span class="stamp" id="abendMeta"></span></h2>
+    <div class="abend-row" id="abendStim" role="group" aria-label="Stimmung heute"><span class="abend-lab">Stimmung</span></div>
+    <div class="abend-row" id="abendEner" role="group" aria-label="Energie heute"><span class="abend-lab">Energie</span></div>
+    <p class="fit-note" id="abendNote"></p>
+  </section>
+
+  <section class="card" data-tab="fokus" aria-label="Fokus-Timer">
+    <h2><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Fokus-Timer</h2>
+    <div class="focus-time" id="focusTime">00:00</div>
+    <p class="focus-meta" id="focusMeta"></p>
+    <div class="focus-btns">
+      <button type="button" class="primary" id="focusStart">Starten</button>
+      <button type="button" id="focusStop" disabled>Stoppen</button>
+    </div>
+  </section>
+
+  <!-- Tab Links -->
+  <section class="card span-3" data-tab="links" aria-label="Schnellzugriff">
+    <h2><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Schnellzugriff</h2>
+    <div id="linkGroups"><p class="empty">Noch keine Links eingetragen.</p></div>
+  </section>
+
+</main>
+
+<div class="lock" id="lock" hidden>
+  <form class="card lock-card" id="lockForm">
+    <div class="orb" aria-hidden="true"></div>
+    <h1>Jarvis</h1>
+    <label for="pw">Passwort</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <label class="remember"><input id="rememberPw" type="checkbox" checked> Auf diesem Gerät merken</label>
+    <button type="submit" class="primary">Entsperren</button>
+    <p class="lock-err" id="lockErr" role="alert"></p>
+  </form>
+</div>
+
+<script src="mail-regeln.js"></script>
+<script src="depot.js"></script>
+<script src="vertraege.js"></script>
+<script src="laeufe.js"></script>
+<script>
+/* Daten kommen verschlüsselt aus data.enc.json (AES-GCM, Schlüssel per PBKDF2 aus dem Passwort). */
+(function(){
+  var PWKEY='jarvis-pw';
+  function b64(s){ return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0);}); }
+  async function decrypt(enc,pw){
+    var base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+    var key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(enc.salt),iterations:enc.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+    var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(enc.iv)},key,b64(enc.ct));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }
+  function getPw(){ try{ return localStorage.getItem(PWKEY); }catch(e){ return null; } }
+  function setPw(v){ try{ v?localStorage.setItem(PWKEY,v):localStorage.removeItem(PWKEY); }catch(e){} }
+  var app=document.getElementById('app'), lock=document.getElementById('lock');
+  fetch('data.enc.json',{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+  .then(function(enc){
+    function showLock(msg){ app.hidden=true; lock.hidden=false; document.getElementById('lockErr').textContent=msg||''; document.getElementById('pw').focus(); }
+    function open(pw,remember){
+      // Nur ein Fehler beim Entschlüsseln heißt "Passwort falsch". Ein Fehler beim Anzeigen wird extra gemeldet.
+      return decrypt(enc,pw).then(function(D){
+        if(remember) setPw(pw); lock.hidden=true; app.hidden=false;
+        try{ render(D); }
+        catch(e){ console.error(e); showErr('Passwort richtig, aber die Seite hat einen Anzeigefehler ('+e.message+').'); }
+      }, function(){ setPw(null); showLock('Passwort falsch. Bitte noch einmal.'); });
+    }
+    document.getElementById('lockForm').addEventListener('submit',function(ev){ ev.preventDefault(); open(document.getElementById('pw').value,document.getElementById('rememberPw').checked); });
+    var saved=getPw(); if(saved) open(saved,true); else showLock();
+  })
+  .catch(function(e){ showErr('Daten konnten nicht geladen werden ('+e.message+'). Seite neu laden.'); });
+  function showErr(msg){ var n=document.getElementById('errLine'); n.textContent=msg; n.hidden=false; }
+  if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(function(){}); }
+  // Neue Daten (z. B. nach einem Bot-Lauf): alle 5 Minuten und beim Zurückkehren prüfen,
+  // ob data.enc.json sich geändert hat, dann Seite neu laden (der Tab bleibt über die Adresse erhalten).
+  var DATA_SIG=null;
+  function checkData(){
+    if(document.visibilityState!=='visible') return;
+    fetch('data.enc.json',{cache:'no-store'}).then(function(r){ return r.ok?r.text():null; }).then(function(t){
+      if(!t) return; var sig=t.length+':'+t.slice(-64);
+      if(DATA_SIG===null) DATA_SIG=sig; else if(sig!==DATA_SIG) location.reload();
+    }).catch(function(){});
+  }
+  checkData(); setInterval(checkData,5*60*1000);
+  document.addEventListener('visibilitychange',checkData);
+})();
+
+function render(D){
+
+  var $ = function(id){ return document.getElementById(id); };
+  var el = function(tag, cls, txt){ var n=document.createElement(tag); if(cls) n.className=cls; if(txt!=null) n.textContent=txt; return n; };
+  var WD = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+  var WDs = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+  var hm = function(d){ return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+  var dmy = function(d){ return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'; };
+  var store = {
+    get:function(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+    set:function(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  };
+  function isoWeek(d){ var t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); var day=t.getUTCDay()||7; t.setUTCDate(t.getUTCDate()+4-day); var y=new Date(Date.UTC(t.getUTCFullYear(),0,1)); return Math.ceil(((t-y)/864e5+1)/7); }
+
+  // Kopf
+  var day = new Date(D.date+'T12:00:00');
+  $('greeting').textContent = D.greeting || 'Guten Morgen';
+  $('dateline').textContent = WD[day.getDay()]+', '+day.getDate()+'. '+day.toLocaleString('de-DE',{month:'long'})+' · KW '+isoWeek(day);
+  if(new Date().toDateString()!==day.toDateString()){ $('dateline').appendChild(el('span','stale',' · Daten nicht von heute')); }
+
+  // Lauf-Wache (laeufe.js): fehlt ein Lauf, steht das rot im Kopf. Beim Öffnen und alle 5 Minuten neu gerechnet.
+  function drawLaeufe(){
+    var L=laufWache(D), fehlt=L.filter(function(x){ return x.fehlt; }), box=$('laufListe'), warn=$('laufWarn');
+    warn.hidden=!fehlt.length;
+    warn.textContent=fehlt.length?'Lauf fehlt: '+fehlt.map(function(x){ return x.fehlt; }).join(' · '):'';
+    $('laufKurz').textContent=fehlt.length?fehlt.length+' fehlt':'alle in Ordnung';
+    box.textContent='';
+    L.forEach(function(x){
+      var row=el('div','ampel-row'), l=el('div'), dot=el('span','ampel-dot'+(x.st?' '+x.st:''));
+      l.appendChild(el('b',null,x.name)); l.appendChild(el('small',null,'geplant '+x.zeit));
+      dot.setAttribute('role','img'); dot.setAttribute('aria-label',x.st==='rot'?'fehlt':x.st==='gruen'?'ok':'wartet');
+      row.appendChild(l); row.appendChild(dot); row.appendChild(el('span','ampel-txt',x.txt)); box.appendChild(row);
+    });
+  }
+  drawLaeufe(); setInterval(drawLaeufe,5*60*1000);
+
+  // Wochenrückblick (data/wochenrueckblick.json, schreibt der Sonntagslauf): nur am Sonntag, an dem er geschrieben wurde.
+  var wr = D.wochenrueckblick;
+  if(wr && wr.date===D.date && day.getDay()===0){
+    var wb=$('wochenBody'); wb.textContent='';
+    if(wr.title) wb.appendChild(el('p','now-title',wr.title));
+    if(wr.text) wb.appendChild(el('p',null,wr.text));
+    if(Array.isArray(wr.punkte) && wr.punkte.length){
+      var wl=el('ul','ahead'); wl.style.marginTop='0';
+      wr.punkte.forEach(function(t){ wl.appendChild(el('li',null,String(t))); });
+      wb.appendChild(wl);
+    }
+    $('wochenCard').hidden=false;
+  } else {
+    $('wochenCard').hidden=true;
+  }
+
+  // Zahlen und Diagramme (SVG ohne Bibliothek). Achsen werden aus den echten Werten berechnet („schöne“ Teilstriche),
+  // Ziel- und Planlinien sind gestrichelt. Auf dem Handy schmaler Zeichenbereich, damit die Schrift lesbar bleibt.
+  var NS='http://www.w3.org/2000/svg';
+  var NARROW=window.matchMedia('(max-width:699px)').matches;
+  var nfmt=function(v,d){ return Number(v).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}); };
+  function kpis(box, items){
+    box.textContent='';
+    items.forEach(function(it){ var k=el('div','k'+(it[3]?' '+it[3]:'')); k.appendChild(el('b',null,it[1])); k.appendChild(el('small',null,it[0])); if(it[2]) k.appendChild(el('span','sub',it[2])); box.appendChild(k); });
+  }
+  function niceAxis(lo,hi,n){
+    if(!(hi>lo)) hi=lo+1;
+    var raw=(hi-lo)/n, mag=Math.pow(10,Math.floor(Math.log(raw)/Math.LN10)), r=raw/mag;
+    var st=(r<=1?1:r<=2?2:r<=2.5?2.5:r<=5?5:10)*mag;
+    var a=Math.floor(lo/st+1e-9)*st, b=Math.ceil(hi/st-1e-9)*st, t=[];
+    for(var i=0, v=a; v<=b+st/2 && i<20; i++, v=a+i*st) t.push(Math.round(v/st)*st);
+    return {min:a,max:b,ticks:t,dec:st>=1?0:st>=0.1?1:2};
+  }
+  // wide = Diagramm über die ganze Kartenbreite; sonst halbe Breite (zwei Diagramme nebeneinander ab 960px)
+  function svgFrame(lo,hi,n,wide){
+    var W=NARROW?360:(wide?640:440), H=NARROW?210:(wide?220:200), PL=NARROW?36:44, PR=NARROW?12:16, PT=18, PB=26, fs=NARROW?12:(wide?11:12);
+    var svg=document.createElementNS(NS,'svg'); svg.setAttribute('viewBox','0 0 '+W+' '+H); svg.setAttribute('class','chart'); svg.setAttribute('role','img');
+    function mk(tag,a,txt,parent){ var n2=document.createElementNS(NS,tag); for(var k in a) n2.setAttribute(k,a[k]); if(txt!=null) n2.textContent=txt; (parent||svg).appendChild(n2); return n2; }
+    var A=niceAxis(lo,hi,n||4);
+    var Y=function(v){ return PT+(1-(v-A.min)/(A.max-A.min))*(H-PT-PB); };
+    A.ticks.forEach(function(v){
+      mk('line',{x1:PL,x2:W-PR,y1:Y(v),y2:Y(v),'class':'grid'});
+      mk('text',{x:PL-7,y:Y(v)+4,'text-anchor':'end','font-size':fs},nfmt(v,A.dec));
+    });
+    return {svg:svg,mk:mk,W:W,H:H,PL:PL,PR:PR,PT:PT,PB:PB,Y:Y,A:A,fs:fs};
+  }
+  // Balken: rows = [{v, x (Beschriftung), t (Tooltip), part (Woche läuft noch)}], ref = gestrichelte Planlinie
+  function barChart(box,o){
+    var rows=o.rows||[]; if(!rows.length) return false;
+    var hi=Math.max(o.minHi||0, o.ref||0); rows.forEach(function(r){ if(r.v>hi) hi=r.v; });
+    var F=svgFrame(0,hi,4,o.wide), mk=F.mk, n=rows.length, slot=(F.W-F.PL-F.PR)/n, bw=slot*0.56, base=F.Y(0);
+    var lastFull=-1; rows.forEach(function(r,i){ if(!r.part) lastFull=i; });
+    rows.forEach(function(r,i){
+      var v=r.v||0, x=F.PL+i*slot+(slot-bw)/2, y=F.Y(v);
+      var b=mk('rect',{x:x.toFixed(1),y:y.toFixed(1),width:bw.toFixed(1),height:Math.max(0,base-y).toFixed(1),rx:4,'class':'bar'+(r.part?' part':(i===lastFull?' last':''))});
+      mk('title',{},r.t,b);
+      if(v&&(n<=8||!NARROW)&&(n<=12||i===n-1)) mk('text',{x:(x+bw/2).toFixed(1),y:(y-5).toFixed(1),'text-anchor':'middle','class':'val','font-size':F.fs},nfmt(v,o.dec||0));
+      if(!NARROW||n<=6||i%2===(n-1)%2) mk('text',{x:(x+bw/2).toFixed(1),y:F.H-7,'text-anchor':'middle','font-size':F.fs},r.x);
+    });
+    if(o.ref!=null) mk('line',{x1:F.PL,x2:F.W-F.PR,y1:F.Y(o.ref),y2:F.Y(o.ref),'class':'ref'});
+    F.svg.setAttribute('aria-label',o.label+': '+rows.map(function(r){ return r.t; }).join('; '));
+    box.textContent=''; box.appendChild(F.svg); return true;
+  }
+  // Linie: pts = [{x (Zahl), y, label}], band = grüne Zone, zero = durchgezogene Bezugslinie, path = gestrichelter Zielpfad [[x,y],[x,y]]
+  function lineChart(box,o){
+    var P=(o.pts||[]).filter(function(p){ return p.y!=null&&!isNaN(p.y); }); if(P.length<2) return false;
+    var lo=Infinity, hi=-Infinity; function inc(v){ if(v==null||isNaN(v)) return; if(v<lo) lo=v; if(v>hi) hi=v; }
+    P.forEach(function(p){ inc(p.y); }); if(o.band){ inc(o.band[0]); inc(o.band[1]); } inc(o.zero); (o.path||[]).forEach(function(q){ inc(q[1]); });
+    var pad=(hi-lo)*0.05, F=svgFrame(lo-pad,hi+pad,o.n||4,o.wide), mk=F.mk;
+    var x0=o.x0!=null?o.x0:P[0].x, x1=o.x1!=null?o.x1:P[P.length-1].x;
+    var X=function(v){ return F.PL+(x1===x0?0:(v-x0)/(x1-x0))*(F.W-F.PL-F.PR); };
+    if(o.band) mk('rect',{x:F.PL,y:F.Y(o.band[1]).toFixed(1),width:F.W-F.PL-F.PR,height:Math.max(0,F.Y(o.band[0])-F.Y(o.band[1])).toFixed(1),'class':'zone'});
+    if(o.zero!=null) mk('line',{x1:F.PL,x2:F.W-F.PR,y1:F.Y(o.zero),y2:F.Y(o.zero),'class':'zero'});
+    (o.xTicks||[]).forEach(function(t){ mk('text',{x:X(t[0]).toFixed(1),y:F.H-7,'text-anchor':'middle','font-size':F.fs},t[1]); });
+    if(o.path) mk('polyline',{points:o.path.map(function(q){ return X(q[0]).toFixed(1)+','+F.Y(q[1]).toFixed(1); }).join(' '),'class':'ref'});
+    var d=P.map(function(p,i){ return (i?'L':'M')+X(p.x).toFixed(1)+' '+F.Y(p.y).toFixed(1); }).join(' ');
+    if(!o.band) mk('path',{d:d+' L'+X(P[P.length-1].x).toFixed(1)+' '+(F.H-F.PB)+' L'+X(P[0].x).toFixed(1)+' '+(F.H-F.PB)+' Z','class':'area'});
+    mk('path',{d:d,'class':'line'});
+    var dots=[], tip=o.tip;
+    function pick(i){ dots.forEach(function(c,j){ c.setAttribute('class','dot'+(j===i?' sel':'')); }); if(tip) tip.textContent=P[i].label; }
+    P.forEach(function(p,i){
+      var last=i===P.length-1, cx=X(p.x).toFixed(1), cy=F.Y(p.y).toFixed(1);
+      dots.push(mk('circle',{cx:cx,cy:cy,r:last?5:(P.length>20?2.2:3),'class':'dot'}));
+      var h=mk('circle',{cx:cx,cy:cy,r:NARROW?11:8,'class':'hit',tabindex:0}); mk('title',{},p.label,h);
+      ['click','mouseenter','focus'].forEach(function(e){ h.addEventListener(e,function(){ pick(i); }); });
+    });
+    var L=P[P.length-1], lx=X(L.x), right=lx>F.W*0.8;
+    mk('text',{x:(right?lx-8:lx+8).toFixed(1),y:(F.Y(L.y)-10).toFixed(1),'text-anchor':right?'end':'start','class':'val','font-size':F.fs},o.fmt(L.y));
+    F.svg.setAttribute('aria-label',o.label);
+    box.textContent=''; box.appendChild(F.svg); pick(P.length-1); return true;
+  }
+
+  // Google-Links (Gmail, Kalender): Auf dem Handy soll die installierte App aufgehen, sonst die Webseite.
+  // Android: intent://-Link mit Browser-Ausweichadresse (Chrome öffnet die App, falls installiert).
+  // iPhone/iPad: App-Schema (googlegmail:// / googlecalendar://); öffnet sich die App nicht, wird nach 1,2 s die Webseite geöffnet.
+  // Am PC und in anderen Browsern bleibt es ein normaler Link.
+  function linkTo(a, url){
+    a.href=url; a.target='_blank'; a.rel='noopener';
+    var m=/^https:\/\/(mail|calendar)\.google\.com\//.exec(url||'');
+    if(!m) return;
+    var ua=navigator.userAgent||'';
+    if(/Android/i.test(ua)){
+      var pkg=m[1]==='mail'?'com.google.android.gm':'com.google.android.calendar';
+      // Startet die App direkt (Hauptbildschirm), ohne dass die App die Webadresse annehmen muss.
+      // Ist die App nicht installiert, öffnet Chrome die Webseite.
+      a.href='intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package='+pkg+';S.browser_fallback_url='+encodeURIComponent(url)+';end';
+      a.removeAttribute('target'); // Intent im selben Tab auslösen; ein neuer Tab fängt Chrome im Handy oft ab
+    } else if(/iPhone|iPad|iPod/.test(ua)){
+      var scheme=m[1]==='mail'?'googlegmail://':'googlecalendar://';
+      a.addEventListener('click',function(ev){
+        ev.preventDefault();
+        setTimeout(function(){ if(!document.hidden) window.open(url,'_blank','noopener'); },1200);
+        location.href=scheme;
+      });
+    }
+  }
+
+  // Schnellzugriff (aus data/links.json): Eintrag "jarvis" liegt auf dem Orb, der Rest im Menü
+  var links=D.links||[];
+  var jv=links.filter(function(l){return l.id==='jarvis'&&l.url;})[0];
+  // Orb oben links führt immer zum Claude-Projekt "Jarvis"
+  $('orbLink').href='https://claude.ai/code/project/chan_01VUENUHerPd3Fy5svCvsqYU';
+  $('orbLink').setAttribute('aria-label','Jarvis in Claude öffnen');
+  // Links-Tab: alle Links nach Gruppe; Gmail und Kalender zusätzlich direkt in ihren Karten
+  if(links.length) $('linkGroups').textContent='';
+  var groups={}, gOrder=[];
+  links.forEach(function(l){ var g=l.group||'Sonstiges'; if(!groups[g]){groups[g]=[];gOrder.push(g);} groups[g].push(l); });
+  gOrder.forEach(function(g){
+    $('linkGroups').appendChild(el('h3','sub-h',g));
+    var grid=el('div','lgrid');
+    groups[g].forEach(function(l){
+      var n;
+      if(l.url){ n=el('a','lnk'); linkTo(n,l.url); }
+      else { n=el('div','lnk off'); n.setAttribute('aria-disabled','true'); }
+      n.appendChild(el('span','l-title',l.title));
+      n.appendChild(el('span','l-note',l.url?(l.note||''):'Link fehlt noch'));
+      grid.appendChild(n);
+    });
+    $('linkGroups').appendChild(grid);
+  });
+  [['gmail','gmailLink'],['gmx','gmxLink'],['kalender','calLink']].forEach(function(p){
+    var l=links.filter(function(x){return x.id===p[0]&&x.url;})[0];
+    if(l){ linkTo($(p[1]), l.url); $(p[1]).hidden=false; }
+  });
+
+  // Tabs: Adresse #heute, #termine, #mails, #sport, #depot, #vertraege, #fokus, #links (Zurück-Taste des Handys wechselt zurück)
+  var TABS=['heute','termine','mails','sport','depot','vertraege','fokus','links'];
+  function showTab(t, scroll){
+    if(TABS.indexOf(t)<0) t='heute';
+    $('app').dataset.view=t;
+    document.querySelectorAll('#tabs a').forEach(function(a){ if(a.dataset.go===t) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
+    if(scroll) window.scrollTo(0,0);
+  }
+  $('tabs').addEventListener('click',function(ev){
+    var a=ev.target.closest('a[data-go]'); if(!a) return;
+    ev.preventDefault();
+    if(a.dataset.go!==$('app').dataset.view) history.pushState(null,'','#'+a.dataset.go);
+    showTab(a.dataset.go,true);
+  });
+  window.addEventListener('popstate',function(){ showTab(location.hash.slice(1),true); });
+  // Kacheln und Verweise innerhalb der Seite (z. B. „Termine heute“ auf Heute) springen direkt in ihren Tab
+  $('app').addEventListener('click',function(ev){
+    var a=ev.target.closest('a[href^="#"]'); if(!a||a.closest('#tabs')) return;
+    var t=a.getAttribute('href').slice(1); if(TABS.indexOf(t)<0) return;
+    ev.preventDefault();
+    if(t!==$('app').dataset.view) history.pushState(null,'','#'+t);
+    showTab(t,true);
+  });
+  showTab(location.hash.slice(1),false);
+
+  // Top of mind
+  // Erledigte Aufgaben verschwinden und sind danach nicht mehr abrufbar (keine Liste, kein Umschalter).
+  var tasks = D.topOfMind||[];
+  if(!tasks.length){ var tn=el('p','empty','Heute steht nichts Besonderes an.'); tn.id='tasksNone'; $('tasks').appendChild(tn); }
+  var taskEls={};
+  // Abhaken für alle Geräte: Häkchen liegen im lokalen Speicher (jarvis-done-<id>, Zeitpunkt in jarvis-done-<id>-at)
+  // und werden mit Google Drive abgeglichen, sobald Google verbunden ist (siehe Live-Skript unten).
+  window.JarvisTasks = {
+    onToggle:null,
+    local:function(){ var m={}; Object.keys(taskEls).forEach(function(id){ var v=store.get('jarvis-done-'+id), at=Number(store.get('jarvis-done-'+id+'-at'))||0; if(v!=null) m[id]={done:v==='1',at:at}; }); return m; },
+    apply:function(map){
+      var changed=false;
+      Object.keys(map).forEach(function(id){
+        var x=map[id], key='jarvis-done-'+id; if(!x) return;
+        var at=Number(store.get(key+'-at'))||0; if(x.at<=at) return;
+        store.set(key,x.done?'1':'0'); store.set(key+'-at',String(x.at));
+        var o=taskEls[id]; if(!o||o.fixed) return;
+        o.cb.checked=x.done; o.li.classList.toggle('done',x.done); o.li.classList.toggle('gone',x.done); changed=true;
+      });
+      if(changed) refreshTasks();
+    }
+  };
+  function refreshTasks(){
+    var items=$('tasks').querySelectorAll('li'), open=0;
+    items.forEach(function(li){ if(!li.classList.contains('done')) open++; });
+    $('tomCount').textContent=open;
+    $('tasksEmpty').hidden = !(items.length && open===0);
+  }
+  function addTask(t){
+    var li=el('li'); var key='jarvis-done-'+t.id;
+    var cb=el('input'); cb.type='checkbox'; cb.id='cb-'+t.id; var local=store.get(key); cb.checked = t.done===true || local==='1';
+    var box=el('label'); box.htmlFor=cb.id;
+    box.appendChild(el('div','t-title',t.title));
+    if(t.why) box.appendChild(el('div','t-why',t.why));
+    var idDate=/^(\d{4}-\d{2}-\d{2})/.exec(t.id||'');
+    if(idDate && !(t.done===true||local==='1')){
+      var t0=new Date(); t0.setHours(12,0,0,0);
+      var age=Math.round((t0-new Date(idDate[1]+'T12:00:00'))/864e5);
+      if(age>=1) box.appendChild(el('div','age','seit '+age+(age===1?' Tag':' Tagen')+' offen'));
+    }
+    if(t.link){ var a=el('a',null,'Öffnen'); linkTo(a,t.link); box.appendChild(a); }
+    li.appendChild(cb); li.appendChild(box);
+    li.classList.toggle('done',cb.checked); li.classList.toggle('gone',cb.checked);
+    var timer=null;
+    cb.addEventListener('change',function(){
+      store.set(key,cb.checked?'1':'0'); store.set(key+'-at',String(Date.now()));
+      li.classList.toggle('done',cb.checked); clearTimeout(timer);
+      if(cb.checked){ timer=setTimeout(function(){ li.classList.add('gone'); refreshTasks(); },700); }
+      else { li.classList.remove('gone'); }
+      refreshTasks();
+      if(window.JarvisTasks.onToggle) window.JarvisTasks.onToggle();
+    });
+    taskEls[t.id]={cb:cb,li:li,fixed:t.done===true};
+    $('tasks').appendChild(li);
+  }
+  tasks.forEach(addTask);
+  refreshTasks();
+
+  // Mails: ein Blick über Briefing, Gmail und GMX in fünf festen Gruppen (Regeln in mail-regeln.js).
+  // Aus dem Briefing nur Absender, Grund und Link, nie Betreffs (die kommen nur live). Im Postfach wird nichts verschoben oder gelöscht (Probelauf).
+  // Janeks Korrekturen, „Antwort da“ und Mail-Aufgaben liegen lokal (jarvis-mail) und in Drive (Jarvis-mail.json).
+  var R=window.JarvisRegeln||{GRUPPEN:[{key:'antwort',label:'Mails',erklaerung:''}],gruppe:function(){return 'antwort';}};
+  var MK='jarvis-mail';
+  function mailMap(){ try{ return JSON.parse(store.get(MK)||'{}')||{}; }catch(e){ return {}; } }
+  function saveMail(m){ store.set(MK,JSON.stringify(m)); var s=window.JarvisSinks&&window.JarvisSinks.mail; if(s&&s.onChange) s.onChange(); }
+  var live={gmail:null,warten:[],stand:null,google:null};
+  var mailFilter=store.get('jarvis-mailfilter')||'alle';
+  var mailOffen={}; // welche Mail-Gruppen offen sind; bleibt beim Neuzeichnen nach Löschen erhalten
+  var KI={}; (D.mailKI||[]).forEach(function(k){ if(k&&k.id) KI[k.id]=k; });
+  var ENTW={}; (D.mails||[]).forEach(function(m){ if(m&&m.id&&/^https:\/\/(mail\.google\.com|([\w-]+\.)*gmx\.(net|de))\//.test(m.entwurf||'')) ENTW[(m.box||'gmail')+':'+m.id]=m.entwurf; });
+  var senderKey=function(f){ return 'regel:'+String(f||'').toLowerCase().trim(); };
+  var threadOf=function(link){ var m=/#[a-z]+\/([A-Za-z0-9]+)$/.exec(link||''); return m?m[1]:''; };
+  var mailBoxes=D.mailboxes||[{key:'gmail',label:'Gmail',groups:D.mailGroups||[]}];
+  function collectMails(){
+    var list=[], seen={}, extra={}, stand={};
+    function add(m){ var k=m.box+':'+(m.id||m.from+'|'+m.why); if(seen[k]) return; seen[k]=1; list.push(m); }
+    function addBox(key){
+      var b=key==='gmx'&&live.gmx?live.gmx:mailBoxes.filter(function(x){return x.key===key;})[0]; if(!b||!b.groups) return;
+      if(b.stand) stand[key]=b.stand;
+      b.groups.forEach(function(g){
+        var gk=R.gruppe(g.key), its=g.items||[];
+        its.forEach(function(it,i){ add({id:it.id||threadOf(it.link)||(key+g.key+i),box:key,gruppe:gk,from:it.from||'',why:it.why||'',regel:it.regel||'',link:it.link||'',unread:!!it.unread,betreff:it.betreff||'',auszug:it.auszug||'',quelle:key==='gmx'&&!it.quelle?'Regel':(it.quelle||'KI')}); });
+        var more=(g.count||0)-its.length; if(more>0) extra[key+':'+gk]=(extra[key+':'+gk]||0)+more;
+      });
+    }
+    // Reihenfolge = Vorrang bei doppelten Mails: Warten (du hast zuletzt geschrieben), Briefing, Gmail, GMX
+    if(live.gmail) live.warten.forEach(add);
+    (D.mails||[]).forEach(function(m,i){ add({id:m.id||threadOf(m.link)||('b'+i),box:m.box||'gmail',gruppe:R.gruppe(m.gruppe||'antwort'),from:m.from||'',why:m.why||'',link:m.link||'',quelle:'KI'}); });
+    if(live.gmail) live.gmail.forEach(add); else addBox('gmail');
+    addBox('gmx');
+    // KI-Einordnung aus dem Briefing (vor allem Restfälle), danach Janeks eigene Korrekturen
+    var mm=mailMap();
+    list.forEach(function(m){
+      if(ENTW[m.box+':'+m.id]) m.entwurf=ENTW[m.box+':'+m.id];
+      var k=KI[m.id]; if(k&&k.gruppe&&m.gruppe!=='warten'){ m.gruppe=R.gruppe(k.gruppe); if(k.grund) m.why=k.grund; m.quelle='KI'; }
+      var c=mm[senderKey(m.from)]; if(c&&c.gruppe&&m.gruppe!=='warten'){ m.gruppe=c.gruppe; m.quelle='Du'; }
+      var w=mm['warten:'+m.id]; if(m.gruppe==='warten'&&w&&w.done) m.erledigt=true;
+      var gs=mm['gesehen:'+m.box+':'+m.id]; if(m.gruppe!=='warten'&&gs&&gs.done) m.erledigt=true;
+    });
+    return {list:list,extra:extra,stand:stand};
+  }
+  function miniBtn(txt){ var b=el('button','mini',txt); b.type='button'; return b; }
+  function taskBtn(m){
+    var span=el('span','mail-ask'), src=m.box+':'+m.id, mm=mailMap();
+    var have=Object.keys(mm).some(function(k){ return k.indexOf('aufgabe:')===0&&mm[k]&&mm[k].src===src; });
+    var b=miniBtn(have?'In Aufgaben ✓':'Als Aufgabe'); b.disabled=have; span.appendChild(b);
+    b.addEventListener('click',function(){
+      span.textContent='';
+      span.appendChild(el('span','muted','In „Wichtig heute“ übernehmen? '));
+      var yes=miniBtn('Ja'), no=miniBtn('Nein'); span.appendChild(yes); span.appendChild(no);
+      no.addEventListener('click',function(){ span.replaceWith(taskBtn(m)); });
+      yes.addEventListener('click',function(){
+        var d=new Date(), slug=String(m.from).toLowerCase().replace(/[^a-z0-9äöüß]+/g,'-').replace(/^-|-$/g,'').slice(0,20)||'mail';
+        var id=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'-mail-'+slug+'-'+Math.random().toString(36).slice(2,6);
+        var t={title:(m.gruppe==='heute'?'Erledigen: ':'Antworten: ')+m.from,why:(m.why||'')+' ('+(m.box==='gmx'?'GMX':'Gmail')+')',link:m.link||'',src:src,at:Date.now()};
+        var mm2=mailMap(); mm2['aufgabe:'+id]=t; saveMail(mm2);
+        addMailTasks(); span.replaceWith(taskBtn(m));
+      });
+    });
+    return span;
+  }
+  function fixBtn(m){
+    var span=el('span','mail-ask'), b=miniBtn('Falsch?'); span.appendChild(b);
+    b.addEventListener('click',function(){
+      var sel=el('select','mini'); sel.setAttribute('aria-label','Richtige Gruppe für '+m.from);
+      var o0=el('option',null,'Gruppe für '+m.from+' …'); o0.value=''; sel.appendChild(o0);
+      R.GRUPPEN.forEach(function(g){ if(g.key==='warten') return; var o=el('option',null,g.label); o.value=g.key; sel.appendChild(o); });
+      var oR=el('option',null,'Wieder nach Regel'); oR.value='-'; sel.appendChild(oR);
+      span.textContent=''; span.appendChild(sel); sel.focus();
+      sel.addEventListener('change',function(){
+        if(!sel.value) return;
+        var mm=mailMap(); mm[senderKey(m.from)]={gruppe:sel.value==='-'?null:sel.value,at:Date.now()}; saveMail(mm); renderMails();
+      });
+    });
+    return span;
+  }
+  // In Spam: GMX-Mail in den Spam-Ordner verschieben (nur GMX, über die Google-Verbindung dieser Seite).
+  // Wirkt nur auf diese eine Mail; die Blockliste für den Absender setzt man in GMX selbst.
+  function spamBtn(m){
+    var span=el('span','mail-ask'), b=miniBtn('In Spam');
+    b.title='Diese GMX-Mail in den Spam-Ordner verschieben. Danach verschwindet sie hier.';
+    span.appendChild(b);
+    b.addEventListener('click',function(){
+      var old=span.querySelector('.mail-err'); if(old) old.remove();
+      var fn=window.JarvisGoogleSpam;
+      if(!fn){ span.appendChild(el('span','mail-err','Nicht verschoben: Google ist nicht verbunden. Oben „Google verbinden“ drücken.')); return; }
+      b.disabled=true; b.textContent='Verschiebe …';
+      fn(m.id).then(function(){
+        var mm=mailMap(); mm['gesehen:'+m.box+':'+m.id]={done:true,at:Date.now()}; saveMail(mm); renderMails();
+      }).catch(function(e){
+        b.disabled=false; b.textContent='In Spam';
+        var why=(e&&e.expired)?'Google-Zugang abgelaufen. Oben „Neu verbinden“ drücken.':String((e&&e.message)||'unbekannter Fehler');
+        span.appendChild(el('span','mail-err','Nicht verschoben: '+why));
+      });
+    });
+    return span;
+  }
+  // Löschen: Gmail-Thread wird in den Papierkorb verschoben (über die Google-Verbindung dieser Seite).
+  // Klappt es nicht, bleibt die Mail stehen und der Grund steht daneben.
+  function loeschBtn(m){
+    var span=el('span','mail-ask'), b=miniBtn('Löschen');
+    b.title=(m.box==='gmx'?'In GMX':'In Gmail')+' in den Papierkorb verschieben. Danach verschwindet die Mail hier.';
+    span.appendChild(b);
+    b.addEventListener('click',function(){
+      var old=span.querySelector('.mail-err'); if(old) old.remove();
+      var fn=window.JarvisGoogleTrash;
+      if(!fn){ span.appendChild(el('span','mail-err','Nicht gelöscht: Google ist nicht verbunden. Oben „Google verbinden“ drücken.')); return; }
+      b.disabled=true; b.textContent='Lösche …';
+      fn(m.box,m.id).then(function(){
+        var mm=mailMap(); mm[m.gruppe==='warten'?'warten:'+m.id:'gesehen:'+m.box+':'+m.id]={done:true,at:Date.now()}; saveMail(mm); renderMails();
+      }).catch(function(e){
+        b.disabled=false; b.textContent='Löschen';
+        var why=(e&&e.expired)?'Google-Zugang abgelaufen. Oben „Neu verbinden“ drücken.':String((e&&e.message)||'unbekannter Fehler');
+        span.appendChild(el('span','mail-err','Nicht gelöscht: '+why));
+      });
+    });
+    return span;
+  }
+  // Einzeiler aus dem Rohtext (kein KI-Dienst): ohne Links und Greeting, erste zwei Sätze, höchstens 200 Zeichen
+  function kurz(t){
+    t=String(t||'').replace(/https?:\/\/\S+/gi,'').replace(/\S+@\S+\.\S+/g,'').replace(/\s+/g,' ').trim();
+    t=t.replace(/^(hallo|hi|hey|moin|servus|guten (tag|morgen|abend)|liebe[rs]?|sehr geehrte[rs]?)\b[^,.!:]{0,40}[,.!:]\s*/i,'');
+    var s=((t.match(/[^.!?]+[.!?]+/g)||[]).slice(0,2).join(' ')).trim()||t;
+    return s.length>200 ? s.slice(0,197).replace(/\s+\S*$/,'')+' …' : s;
+  }
+  function mailItem(m){
+    var li=el('li','mail-row'), line=el('div','mail-line');
+    line.appendChild(el('span','src-tag',m.box==='gmx'?'GMX':'Gmail'));
+    var f=el(m.link?'a':'span','from',(m.gruppe==='warten'?'an ':'')+(m.from||'?')); if(m.link) linkTo(f,m.link);
+    line.appendChild(f);
+    if(m.unread) line.appendChild(el('span','unread-tag','neu'));
+    if(m.why) line.appendChild(el('span','muted',' – '+m.why));
+    var q=el('span','q-tag q-'+m.quelle,m.quelle);
+    q.title=m.quelle==='Regel'?'Feste Regel'+(m.regel==='rest'?' (unsicher, KI prüft im Briefing)':''):m.quelle==='KI'?'Vom Briefing eingeordnet':'Deine Korrektur';
+    line.appendChild(q);
+    li.appendChild(line);
+    if(m.betreff||m.auszug){
+      var sub=el('div','mail-subj');
+      if(m.betreff) sub.appendChild(el('span','bt',m.betreff));
+      var k=kurz(m.auszug); if(k) sub.appendChild(el('span','kurz',k));
+      sub.title=(m.betreff||'')+(m.auszug?'\n'+m.auszug:'');
+      li.appendChild(sub);
+    }
+    var acts=el('div','mail-acts');
+    if(m.gruppe==='heute'||m.gruppe==='antwort'||m.gruppe==='info'){
+      var ok=miniBtn('Erledigt ✓'); ok.title='Gesehen und bearbeitet, keine Antwort und keine Aufgabe nötig. Blendet die Mail aus.';
+      ok.addEventListener('click',function(){ var mm=mailMap(); mm['gesehen:'+m.box+':'+m.id]={done:true,at:Date.now()}; saveMail(mm); renderMails(); });
+      acts.appendChild(ok);
+    }
+    if(m.gruppe==='heute'||m.gruppe==='antwort') acts.appendChild(taskBtn(m));
+    if(m.entwurf&&!m.erledigt){ var ew=el('a','btn mini mini-link','Entwurf ✎'); ew.title='KI-Entwurf öffnen ('+(m.box==='gmx'?'GMX, Ordner Entwürfe':'Gmail')+'). Vor dem Senden prüfen.'; linkTo(ew,m.entwurf); acts.insertBefore(ew,acts.firstChild); }
+    if(m.gruppe==='warten'){
+      var b=miniBtn('Antwort da ✓'); b.title='Ausblenden. Keine Aufgabe nötig.';
+      b.addEventListener('click',function(){ var mm=mailMap(); mm['warten:'+m.id]={done:true,at:Date.now()}; saveMail(mm); renderMails(); });
+      acts.appendChild(b);
+    } else acts.appendChild(fixBtn(m));
+    // „Warten“ sind eigene gesendete Mails: Spam und Löschen gibt es dort nicht (bei Gmail träfe es den ganzen Verlauf).
+    var gesendet=m.gruppe==='warten';
+    if(m.box==='gmx'&&!gesendet) acts.appendChild(spamBtn(m));
+    if(!gesendet) acts.appendChild(loeschBtn(m));
+    li.appendChild(acts);
+    return li;
+  }
+  function renderMails(){
+    var c=collectMails(), wrap=$('mails'); wrap.textContent='';
+    var fb=el('div','mail-boxes'); fb.setAttribute('role','group'); fb.setAttribute('aria-label','Postfach filtern');
+    [['alle','Alle'],['gmail','Gmail'],['gmx','GMX']].forEach(function(x){
+      var b=el('button','mail-box-btn',x[1]); b.type='button'; b.setAttribute('aria-pressed',mailFilter===x[0]?'true':'false');
+      b.addEventListener('click',function(){ mailFilter=x[0]; store.set('jarvis-mailfilter',x[0]); renderMails(); });
+      fb.appendChild(b);
+    });
+    // Live-Zeitstempel je Postfach: grün = live geladen, gelb = älterer Stand
+    var stBox=el('div','live-st'); stBox.setAttribute('aria-label','Stand der Postfächer');
+    function stPill(ok,name,txt){ var row=el('div','live-row'); row.appendChild(el('span','pill '+(ok?'ok':'warn'),name)); row.appendChild(el('span',null,txt)); stBox.appendChild(row); }
+    if(live.gmail&&live.stand) stPill(true,'Gmail live','Stand '+hm(live.stand)+' Uhr');
+    else stPill(false,'Gmail','Stand vom Briefing'+(D.generatedAt?', '+hm(new Date(D.generatedAt))+' Uhr':''));
+    var gmxT=c.stand.gmx?new Date(c.stand.gmx):null; if(gmxT&&isNaN(gmxT)) gmxT=null;
+    if(live.gmx) stPill(true,'GMX live','Stand '+hm(live.gmxAt||gmxT||new Date())+' Uhr');
+    else if(gmxT) stPill(false,'GMX','abgerufen '+gmxT.toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'})+' Uhr');
+    else stPill(false,'GMX','noch kein Abruf');
+    if(live.gmxState) stBox.appendChild(el('div','muted live-row',live.gmxState));
+    wrap.appendChild(stBox);
+    wrap.appendChild(fb);
+    var items=c.list.filter(function(m){ return mailFilter==='alle'||m.box===mailFilter; });
+    var n=items.filter(function(m){ return (m.gruppe==='heute'||m.gruppe==='antwort')&&!m.erledigt; }).length;
+    $('mailCount').textContent=n; $('bMails').textContent=n||'';
+    var gw=el('div','mail-groups');
+    R.GRUPPEN.forEach(function(g){
+      var gi=items.filter(function(m){ return m.gruppe===g.key&&!m.erledigt; });
+      var more=0; Object.keys(c.extra).forEach(function(k){ var p=k.split(':'); if(p[1]===g.key&&(mailFilter==='alle'||p[0]===mailFilter)) more+=c.extra[k]; });
+      var total=gi.filter(function(m){ return !m.erledigt; }).length+more;
+      var d=document.createElement('details'); d.className='mail-group g-'+g.key+(total?'':' none');
+      if(mailOffen[g.key]!==undefined) d.open=mailOffen[g.key];
+      else if(total&&(g.key==='heute'||g.key==='antwort'||g.key==='warten')) d.open=true;
+      d.addEventListener('toggle',function(){ mailOffen[g.key]=d.open; });
+      var s=document.createElement('summary');
+      s.appendChild(el('span','from',g.label)); s.appendChild(el('span','count-tag',' · '+total));
+      d.appendChild(s);
+      d.appendChild(el('p','mail-expl',g.erklaerung));
+      if(gi.length){
+        var ul=el('ul','mail-list rows'); gi.forEach(function(m){ ul.appendChild(mailItem(m)); });
+        if(more) ul.appendChild(el('li','muted','… und '+more+' weitere'));
+        d.appendChild(ul);
+      } else if(!total) d.appendChild(el('p','mail-sum muted','Gerade nichts.'));
+      gw.appendChild(d);
+    });
+    wrap.appendChild(gw);
+    wrap.appendChild(el('p','mail-note','Jarvis sortiert nur hier in der Ansicht. „Löschen“ verschiebt eine Mail in den Papierkorb, „Spam“ (GMX) in den Spam-Ordner. Sonst wird in Gmail und GMX nichts verändert oder gesendet. '
+      +'„Regel“ = feste Regel, „KI“ = vom Briefing eingeordnet, „Du“ = deine Korrektur (gilt für alle Mails dieses Absenders).'));
+  }
+  // Mail-Aufgaben (nach „Ja“) erscheinen in „Wichtig heute“, bis der Morgenlauf sie mit derselben id übernimmt.
+  function addMailTasks(){
+    var mm=mailMap(), added=false;
+    Object.keys(mm).forEach(function(k){
+      if(k.indexOf('aufgabe:')!==0||!mm[k]||!mm[k].title) return;
+      var id=k.slice(8); if(taskEls[id]) return;
+      if(Date.now()-Number(mm[k].at)>14*864e5) return;
+      var none=$('tasksNone'); if(none) none.remove();
+      addTask({id:id,title:mm[k].title,why:mm[k].why,link:mm[k].link}); added=true;
+    });
+    if(added) refreshTasks();
+  }
+  addMailTasks();
+  renderMails();
+  function setGoogle(state){
+    live.google=state; var p=$('mailGoogle'); p.textContent='';
+    if(state==='live'){ p.hidden=true; return; }
+    p.hidden=false;
+    p.appendChild(document.createTextNode(state==='abgelaufen'
+      ? 'Google-Verbindung abgelaufen. Gmail zeigt darum nur den Stand vom Briefing, neue Mails fehlen. '
+      : 'Gmail ist nicht live verbunden. Gmail zeigt den Stand vom Briefing. '));
+    var b=miniBtn(state==='abgelaufen'?'Neu verbinden':'Google verbinden');
+    b.addEventListener('click',function(){ $('gBtn').click(); });
+    p.appendChild(b);
+    if(state==='abgelaufen'&&(live.gmail||live.gmx)){ live.gmail=null; live.warten=[]; live.gmx=null; live.gmxState=''; renderMails(); }
+  }
+
+  // Prüfungen
+  var dls=(D.deadlines||[]).slice().sort(function(a,b){return new Date(a.date)-new Date(b.date);});
+  function renderDeadlines(){
+    $('deadlines').textContent='';
+    var today=new Date(); today.setHours(0,0,0,0);
+    dls.forEach(function(x){
+      var dt=new Date(x.date); var dd=new Date(dt); dd.setHours(0,0,0,0);
+      var days=Math.round((dd-today)/864e5); if(days<0) return;
+      var li=el('li'); if(days<=2) li.className='crit'; else if(days<=7) li.className='soon';
+      var left=el('div'); left.appendChild(el('div','t-title',x.title));
+      left.appendChild(el('div','t-why',(x.kind?x.kind+' · ':'')+WDs[dt.getDay()]+' '+dmy(dt)+' '+hm(dt)));
+      li.appendChild(left);
+      li.appendChild(el('div','days',days===0?'heute':days===1?'morgen':'noch '+days+' Tage'));
+      var bar=el('div','bar'); var s=el('span'); s.style.width=Math.max(4,100-Math.min(100,days/60*100))+'%'; bar.appendChild(s); li.appendChild(bar);
+      $('deadlines').appendChild(li);
+    });
+    if(!$('deadlines').children.length) $('deadlines').appendChild(el('p','empty','Keine Prüfungen oder Abgaben eingetragen.'));
+  }
+  renderDeadlines();
+
+  // Morgen
+  var tm=D.tomorrow||[];
+  var greetBase=D.greeting||'Guten Morgen';
+  var greetRest=greetBase.indexOf(',')>=0?greetBase.slice(greetBase.indexOf(',')):'';
+  function renderTomorrow(){
+    $('tomorrow').textContent='';
+    if(!tm.length) $('tomorrow').appendChild(el('p','empty','Morgen keine Termine.'));
+    var tl2=el('ul','ahead'); tl2.style.marginTop='0';
+    tm.forEach(function(e){ var s=new Date(e.start), en=new Date(e.end); var li=el('li'); li.appendChild(el('span','mono muted',hm(s)+'–'+hm(en))); li.appendChild(el('span',null,e.title+(e.kind?' · '+e.kind:''))); tl2.appendChild(li); });
+    if(tm.length) $('tomorrow').appendChild(tl2);
+  }
+  renderTomorrow();
+
+  // Training (Hevy-Kennzahlen aus data/hevy-kennzahlen.json, gerechnet von tools/hevy-kennzahlen.mjs).
+  // Eingeklappt: Einheiten pro Woche (Ø der 8 Wochen im Diagramm), Dauer der Einheit, Form (TSB), Volumen-ACWR.
+  // Aufgeklappt: Volumen und weitere Kennzahlen, dazu die Diagramme.
+  if(D.fitness){
+    var f=D.fitness;
+    var dm=function(iso){ return iso?iso.split('-').reverse().slice(0,2).join('.')+'.':'–'; };
+    var num=function(v){ return v==null?'–':String(v).replace('.',','); };
+    var geprueftFit=D.geprueftAm?new Date(D.geprueftAm).toLocaleDateString('de-DE'):'–';
+    $('fitMeta').textContent='Stand '+geprueftFit+(f.lastSession?' · letzte Einheit '+f.lastSession.split('-').reverse().join('.'):'');
+    var wk=f.weekly||[];
+    var avgWk=wk.length?wk.reduce(function(s,r){ return s+(r.sessions||0); },0)/wk.length:null;
+    var tsbP=f.tsb==null||!f.ctl?null:Math.round(f.tsb/f.ctl*100);
+    kpis($('fitTop'),[
+      ['Einheiten pro Woche', avgWk==null?'–':nfmt(avgWk,1)],
+      ['Dauer der Einheit', f.durationWeekMin!=null?f.durationWeekMin+' min':(f.durationMedianMin==null?'–':f.durationMedianMin+' min')]
+    ]);
+    kpis($('fitTop2'),[
+      ['Form (TSB)', tsbP==null?'–':(tsbP>0?'+':'')+tsbP+' %', '', tsbP==null?'':(tsbP>=-30&&tsbP<=-10?'ok':(tsbP<-30?'warn':''))],
+      ['Volumen-ACWR', num(f.acwr), '', f.acwr==null?'':(f.acwr>=0.8&&f.acwr<=1.3?'ok':'warn')]
+    ]);
+    var items=[];
+    items.push(['Volumen 7 Tage', num(f.volume7dT)+' t', 'ohne Aufwärmsätze']);
+    if(f.sessionsWin!=null){
+      var split=[f.pushWin+' Push',f.pullWin+' Pull'];
+      if(f.legsWin) split.push(f.legsWin+' Beine');
+      if(f.otherWin) split.push(f.otherWin+' andere');
+      items.push(['Einheiten (4 Wochen)', String(f.sessionsWin), split.join(' · ')+(f.period?' · '+dm(f.period.from)+'–'+dm(f.period.to):'')]);
+      items.push(['Pro Woche (4 Wochen)', num(f.perWeekWin), 'Plan: 3 (Di, Do, Sa)', f.perWeekWin>=2.5?'ok':'warn']);
+    }
+    items.push(['Tage seit letztem Training', f.daysSinceLast==null?'–':String(f.daysSinceLast), f.lastSession?'zuletzt '+dm(f.lastSession):'', f.daysSinceLast!=null&&f.daysSinceLast>4?'warn':'']);
+    if(f.durationMedianMin!=null) items.push(['Dauer (Median, 4 Wochen)', f.durationMedianMin+' min', 'Budget 90–120 min', f.durationMedianMin<=120?'ok':'warn']);
+    if(f.acwrSets!=null) items.push(['ACWR nach Sätzen', num(f.acwrSets), 'gut: 0,8 bis 1,3', f.acwrSets>=0.8&&f.acwrSets<=1.3?'ok':'warn']);
+    if(f.load7d!=null) items.push(['Belastung 7 Tage (sRPE)', String(f.load7d), 'RPE × Minuten'+(f.acwrLoad!=null?' · ACWR '+num(f.acwrLoad):''), f.acwrLoad==null?'':(f.acwrLoad>=0.8&&f.acwrLoad<=1.3?'ok':'warn')]);
+    kpis($('fit'), items);
+
+    // Wochen-Diagramme: die laufende Woche ist heller (noch nicht fertig)
+    var kw=function(iso){ return 'KW '+isoWeek(new Date(iso+'T12:00:00')); };
+    var running=function(iso){ return new Date(iso+'T00:00:00').getTime()+7*864e5>Date.now(); };
+    if(wk.length){
+      $('fitCharts').hidden=false;
+      barChart($('fitChartSessions'),{label:'Einheiten pro Woche',ref:3,minHi:4,dec:0,rows:wk.map(function(r){
+        var p=running(r.week); return {v:r.sessions||0,x:kw(r.week),part:p,t:kw(r.week)+' (ab '+dm(r.week)+'): '+(r.sessions||0)+' Einheiten'+(p?' (läuft noch)':'')}; })});
+      barChart($('fitChartVolume'),{label:'Volumen pro Woche in Tonnen',dec:1,rows:wk.map(function(r){
+        var p=running(r.week); return {v:r.volumeT||0,x:kw(r.week),part:p,t:kw(r.week)+' (ab '+dm(r.week)+'): '+num(r.volumeT||0)+' t'+(p?' (läuft noch)':'')}; })});
+    }
+    // Verlauf Form (TSB in %) und ACWR mit grüner Zielzone. Punkt antippen zeigt den Tageswert.
+    var pctTxt=function(v){ return (v>0?'+':'')+v+' %'; };
+    var tsbText=function(v){ return v==null?'':v>5?'frisch, eher wenig trainiert':v>=-10?'ausgeglichen':v>=-30?'Aufbau, normale Ermüdung':'viel Ermüdung, auf Erholung achten'; };
+    var acwrText=function(v){ return v==null?'':v<0.8?'weniger als sonst':v<=1.3?'im grünen Bereich':v<=1.5?'deutlich mehr als sonst':'sprunghaft mehr, Verletzungsrisiko steigt'; };
+    if(f.trend && f.trend.length){
+      var tr=f.trend, tn=tr.length;
+      var tTicks=[]; tr.forEach(function(r,i){ if((tn-1-i)%7===0) tTicks.push([i,dm(r.day)]); });
+      var a1=lineChart($('fitChartTsb'),{label:'Form (TSB) in Prozent, letzte 4 Wochen',band:[-30,-10],zero:0,fmt:pctTxt,tip:$('tsbTip'),xTicks:tTicks,
+        pts:tr.map(function(r,i){ return {x:i,y:r.tsbPct,label:dm(r.day)+': '+(r.tsbPct==null?'–':pctTxt(r.tsbPct)+' · '+tsbText(r.tsbPct))}; })});
+      var a2=lineChart($('fitChartAcwr'),{label:'Volumen-ACWR, letzte 4 Wochen',band:[0.8,1.3],zero:1,fmt:num,tip:$('acwrTip'),xTicks:tTicks,
+        pts:tr.map(function(r,i){ return {x:i,y:r.acwr,label:dm(r.day)+': '+(r.acwr==null?'–':num(r.acwr)+' · '+acwrText(r.acwr))}; })});
+      $('trendCharts').hidden=!(a1||a2);
+    }
+    if(f.stale){
+      var sn=$('fitNote'); sn.hidden=false;
+      sn.textContent='Die Zahlen stammen vom Stand'+(f.exportedAt?' '+f.exportedAt.slice(0,10).split('-').reverse().join('.'):'')+'. Neuere Einheiten werden übernommen, sobald der Abruf aus Hevy wieder klappt.';
+    } else if(f.daysSinceLast!=null && f.daysSinceLast>10){
+      var n=$('fitNote'); n.hidden=false;
+      n.textContent='Hinweis: Die letzte Einheit in den Hevy-Daten ist '+f.daysSinceLast+' Tage alt. Wenn du seitdem trainiert hast, sind die Daten nicht aktuell.';
+    }
+  }
+
+  // Gewohnheiten und Fokus-Timer. Lokal gespeichert und über Drive abgeglichen (Dateien Jarvis-gewohnheiten.json
+  // und Jarvis-fokus.json, siehe Live-Skript). Jeder Eintrag hat einen Zeitpunkt "at"; der neuere gewinnt.
+  var HK='jarvis-gewohnheiten', FK='jarvis-fokus', AK='jarvis-abend';
+  var readMap=function(k){ try{ return JSON.parse(store.get(k)||'{}')||{}; }catch(e){ return {}; } };
+  var writeMap=function(k,m){ store.set(k,JSON.stringify(m)); };
+  var dayKey=function(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+  var habitList=(D.gewohnheiten&&D.gewohnheiten.habits)||[];
+  window.JarvisSinks={
+    habits:{file:'Jarvis-gewohnheiten.json', keep:120, onChange:null,
+      local:function(){ return readMap(HK); },
+      apply:function(m){ writeMap(HK,m); renderHabits(); }},
+    focus:{file:'Jarvis-fokus.json', keep:60, onChange:null,
+      local:function(){ return readMap(FK); },
+      apply:function(m){ writeMap(FK,m); renderFocus(); }},
+    abend:{file:'Jarvis-abend.json', keep:400, onChange:null,
+      local:function(){ return readMap(AK); },
+      apply:function(m){ writeMap(AK,m); renderAbend(); }}
+  };
+  // Mail-Korrekturen, „Antwort da“ und Mail-Aufgaben (Datei Jarvis-mail.json)
+  window.JarvisSinks.mail={file:'Jarvis-mail.json', keep:365, onChange:null,
+    local:function(){ return mailMap(); },
+    apply:function(m){ store.set(MK,JSON.stringify(m)); addMailTasks(); renderMails(); }};
+  function kick(k){ var s=window.JarvisSinks[k]; if(s&&s.onChange) s.onChange(); }
+  function habitDone(m,hid,day){ var x=m[hid+'|'+day]; return !!(x&&x.d); }
+  // Fällig ist eine Gewohnheit an festen Wochentagen ("tage": 0=So … 6=Sa) oder alle N Tage ab Start ("alle").
+  function dayNum(d){ return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5); }
+  function isDue(h,d){
+    // Termin-Gewohnheit: nur heute, wenn im Kalender ein passender Termin steht (z. B. "Gym").
+    // evs ist beim ersten Zeichnen noch nicht gesetzt, dann die Termine aus dem Briefing nehmen.
+    if(h.termin) return dayKey(d)===dayKey(new Date()) && (evs||D.events||[]).some(function(e){ return (e.title||'').toLowerCase().indexOf(h.termin.toLowerCase())>=0; });
+    if(h.tage) return h.tage.indexOf(d.getDay())>=0;
+    if(h.alle){ var p=h.alle.start.split('-'), diff=dayNum(d)-Math.round(Date.UTC(+p[0],+p[1]-1,+p[2])/864e5); return diff>=0 && diff%h.alle.tage===0; }
+    return true;
+  }
+  // Serie: zählt fällige Tage in Folge. Heute darf noch offen sein, ohne die Serie zu brechen.
+  function habitStreak(m,h){
+    var d=new Date(), n=0, today=true;
+    // Bei Termin-Gewohnheiten kenne ich vergangene Kalendertage nicht. Dort zählt die Serie abgehakter Tage in Folge.
+    if(h.termin){
+      for(var j=0;j<800;j++){ if(habitDone(m,h.id,dayKey(d))) n++; else if(!today) break; today=false; d.setDate(d.getDate()-1); }
+      return n;
+    }
+    for(var i=0;i<800;i++){
+      if(isDue(h,d)){ if(habitDone(m,h.id,dayKey(d))) n++; else if(!today) break; }
+      today=false; d.setDate(d.getDate()-1);
+    }
+    return n;
+  }
+  function renderHabits(){
+    var ul=$('habitList'), m=readMap(HK), now=new Date(), today=dayKey(now), doneCount=0, due=0;
+    ul.innerHTML='';
+    habitList.forEach(function(h){
+      if(!isDue(h,now)) return;
+      due++;
+      var li=el('li'), cb=el('input'), lab=el('label','t-title',h.name), n=habitStreak(m,h);
+      cb.type='checkbox'; cb.id='hb-'+h.id; lab.htmlFor=cb.id;
+      cb.checked=habitDone(m,h.id,today); if(cb.checked) doneCount++;
+      cb.addEventListener('change',function(){
+        var mm=readMap(HK); mm[h.id+'|'+today]={d:cb.checked,at:Date.now()}; writeMap(HK,mm);
+        renderHabits(); kick('habits');
+      });
+      li.appendChild(cb); li.appendChild(lab);
+      li.appendChild(el('span','streak','Serie: '+n+(n===1?' Tag':' Tage')));
+      li.classList.toggle('done',cb.checked);
+      ul.appendChild(li);
+    });
+    $('habitCount').textContent=doneCount+'/'+due;
+    $('qHabV').textContent=String(due-doneCount);
+    var empty=$('habitEmpty'); empty.hidden=due>0;
+    empty.textContent=habitList.length?'Heute ist nichts fällig.':'Noch keine Gewohnheiten eingetragen.';
+  }
+  function openSession(m){ var best=null; Object.keys(m).forEach(function(k){ var s=m[k]; if(s&&s.end==null&&(!best||s.start>best.s.start)) best={k:k,s:s}; }); return best; }
+  function fmtHms(ms){ var s=Math.floor(ms/1000), h=Math.floor(s/3600), mi=Math.floor(s%3600/60), se=s%60, p=function(n){ return String(n).padStart(2,'0'); }; return (h?h+':':'')+p(mi)+':'+p(se); }
+  function fmtMin(ms){ var mi=Math.round(ms/60000); return Math.floor(mi/60)? Math.floor(mi/60)+' h '+String(mi%60).padStart(2,'0')+' min' : mi+' min'; }
+  function renderFocus(){
+    var m=readMap(FK), run=openSession(m), now=Date.now(), t0=new Date(), tot=0;
+    t0.setHours(0,0,0,0);
+    Object.keys(m).forEach(function(k){ var s=m[k]; if(s&&s.start>=t0.getTime()) tot+=(s.end==null?now:s.end)-s.start; });
+    $('focusTime').textContent=run?fmtHms(now-run.s.start):'00:00';
+    $('focusStart').textContent=run?'Läuft …':'Starten';
+    $('focusTime').classList.toggle('running',!!run);
+    $('focusMeta').textContent=(run?'Läuft seit '+hm(new Date(run.s.start))+'. ':'')+'Heute: '+(tot>0?fmtMin(tot):'noch keine Zeit');
+    $('focusStart').disabled=!!run; $('focusStop').disabled=!run;
+  }
+  $('focusStart').addEventListener('click',function(){
+    var m=readMap(FK); if(openSession(m)) return; var now=Date.now();
+    m['f'+now]={start:now,end:null,at:now}; writeMap(FK,m); renderFocus(); kick('focus');
+  });
+  $('focusStop').addEventListener('click',function(){
+    var m=readMap(FK), run=openSession(m); if(!run) return; var now=Date.now();
+    m[run.k]={start:run.s.start,end:now,at:now}; writeMap(FK,m); renderFocus(); kick('focus');
+  });
+  setInterval(function(){ if(openSession(readMap(FK))) renderFocus(); },1000);
+  // Abend-Check: Stimmung und Energie je 1 bis 5, ein Tippen pro Wert. Schlaf wird nicht erfasst.
+  // Je Tag und Wert ein Eintrag „Datum|s“ (Stimmung) bzw. „Datum|e“ (Energie) mit {v, at}; nochmal tippen löscht den Wert.
+  var ABEND_ROWS=[['abendStim','s'],['abendEner','e']];
+  function abendVal(m,day,k){ var x=m[day+'|'+k]; return x&&x.v!=null?x.v:null; }
+  function renderAbend(){
+    var m=readMap(AK), today=dayKey(new Date());
+    ABEND_ROWS.forEach(function(r){
+      var row=$(r[0]), cur=abendVal(m,today,r[1]);
+      Array.prototype.slice.call(row.querySelectorAll('button')).forEach(function(b){ b.remove(); });
+      for(var v=1;v<=5;v++){
+        var b=el('button','abend-btn',String(v));
+        b.type='button'; b.setAttribute('aria-pressed',cur===v?'true':'false');
+        b.setAttribute('aria-label',(r[1]==='s'?'Stimmung ':'Energie ')+v+' von 5');
+        b.addEventListener('click',(function(val){ return function(){
+          var mm=readMap(AK), c=abendVal(mm,today,r[1]);
+          mm[today+'|'+r[1]]={v:c===val?null:val,at:Date.now()}; writeMap(AK,mm);
+          renderAbend(); kick('abend');
+        }; })(v));
+        row.appendChild(b);
+      }
+    });
+    // Letzte 7 Tage zum Nachsehen, sachlich: Datum, S = Stimmung, E = Energie, „–“ = nicht eingetragen.
+    var parts=[], d=new Date();
+    for(var j=0;j<7;j++){
+      var k=dayKey(d), sv=abendVal(m,k,'s'), ev=abendVal(m,k,'e');
+      parts.push(k.slice(8,10)+'.'+k.slice(5,7)+'. S'+(sv==null?'–':sv)+' E'+(ev==null?'–':ev));
+      d.setDate(d.getDate()-1);
+    }
+    $('abendMeta').textContent=abendVal(m,today,'s')!=null||abendVal(m,today,'e')!=null?'heute eingetragen':'heute offen';
+    $('abendNote').textContent='Letzte 7 Tage: '+parts.join(' · ');
+  }
+  // Randnotiz Schmerzsperre (data/sperren.json, regeln/sport.md). Nur Text, keine Warnfarbe.
+  if(D.sperren){
+    var sp=$('sperreNote'), gs=D.sperren.gesperrt||[], dm=function(iso){ return iso?iso.split('-').reverse().join('.'):'–'; };
+    sp.hidden=false;
+    sp.textContent='Gesperrt (keine Steigerung): '+(gs.length?gs.map(function(x){ return x.uebung+' seit '+dm(x.seit); }).join(', '):'keine')+'. Stand '+dm(D.sperren.stand)+'.';
+  }
+  renderAbend();
+  renderHabits(); renderFocus();
+
+  // Depot (Trading-Journal, site/depot.js): ein Fehler dort darf den Rest der Seite nicht stören
+  if(D.trading&&window.renderTrading){ try{ window.renderTrading(D.trading); }catch(e){ console.error(e); $('trdMeta').textContent='Anzeigefehler: '+e.message; } }
+  // Verträge (site/vertraege.js): auch hier darf ein Fehler den Rest nicht stören
+  try{ window.renderVertraege(D.vertraege,D.vertragsNotizen); }catch(e){ console.error(e); $('vtHinweis').textContent='Anzeigefehler: '+e.message; }
+  // Der Sonntagscheck (data/sonntagscheck.json) erscheint bewusst nicht auf der Seite.
+  // Gewicht & Ernährung (data/koerper.json). Eingeklappt: aktuelles Gewicht, Veränderung der letzten 2 Wochen,
+  // Kalorien-Durchschnitt pro Tag der letzten 2 Wochen. Aufgeklappt: Ziel, Tagesziel, Diagramm mit gestricheltem Zielpfad.
+  if(D.koerper && D.koerper.gewicht && D.koerper.gewicht.length){
+    var K=D.koerper, P=K.phase||{};
+    var dmy2=function(iso){ return iso?iso.split('-').reverse().join('.'):'–'; };
+    var n2=function(v,d){ return v==null?'–':Number(v).toFixed(d==null?2:d).replace('.',','); };
+    var sg=function(v,d){ return v==null?'–':(v>0?'+':v<0?'−':'±')+n2(Math.abs(v),d); };
+    var t=function(iso){ return new Date(iso+'T12:00:00').getTime(); };
+    var g=K.gewicht.slice().sort(function(a,b){ return a.datum<b.datum?-1:1; });
+    var last=g[g.length-1];
+    // Vergleich mit dem Wochen-Korridor: Schnitt der letzten 7 Tage gegen die 7 Tage davor. Zwei einzelne Wiegungen
+    // schwanken von Tag zu Tag viel stärker als der Korridor.
+    var schnitt=function(von,bis){ var w=g.filter(function(r){ var x=t(r.datum); return x>t(last.datum)-von*864e5 && x<=t(last.datum)-bis*864e5; });
+      return w.length?w.reduce(function(a,r){ return a+r.kg; },0)/w.length:null; };
+    var neu7=schnitt(7,0), alt7=schnitt(14,7), wiegungen=g.filter(function(r){ return t(r.datum)>t(last.datum)-7*864e5; }).length;
+    var delta=neu7!=null&&alt7!=null?Math.round((neu7-alt7)*100)/100:null;
+    var rest=P.zielKg!=null?Math.round((P.zielKg-neu7)*100)/100:null;
+    // Veränderung über 2 Wochen: 7-Tage-Schnitt heute gegen den 7-Tage-Schnitt vor 2 Wochen. Ohne Wiegung in der Woche „–“.
+    var alt14=schnitt(21,14), d14=alt14!=null?Math.round((neu7-alt14)*100)/100:null;
+    // Kalorien: echte Tageswerte aus MacroFactor über Health Connect (health-connect.json „kalorien“: [{datum, kcal}]),
+    // nur Tage der letzten 14 Tage. Ohne Werte „–“.
+    var kcAll=((D.healthconnect&&D.healthconnect.kalorien)||K.kalorien||[]).filter(function(r){ return r&&r.kcal!=null&&r.datum; });
+    var kc=kcAll.filter(function(r){ return t(r.datum)>Date.now()-15*864e5; });
+    // Der Schnitt zählt nur vollständige Tage: nicht heute und nicht unter 1.500 kcal (meist fehlen dann Einträge).
+    var heuteIso=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date());
+    var kcVoll=kc.filter(function(r){ return Number(r.kcal)>=1500 && r.datum<heuteIso; });
+    var kcAvg=kcVoll.length?Math.round(kcVoll.reduce(function(s,r){ return s+Number(r.kcal); },0)/kcVoll.length):null;
+    $('bodyCard').hidden=false;
+    var geprueftKo=D.geprueftAm?new Date(D.geprueftAm).toLocaleDateString('de-DE'):'–';
+    $('bodyMeta').textContent='Stand '+geprueftKo+' · letzte Messung '+dmy2(last.datum);
+    kpis($('bodyTop'),[
+      ['Gewicht, Schnitt letzte 7 Tage', n2(neu7,1)+' kg', wiegungen===1?'1 Wiegung':wiegungen+' Wiegungen'],
+      ['Gewicht letzte 2 Wochen', d14==null?'–':sg(d14,1)+' kg'],
+      ['Ø kcal pro Tag, letzte 2 Wochen', kcAvg==null?'–':kcAvg.toLocaleString('de-DE')+' kcal', kcAvg==null?'':kcVoll.length+' vollständige Tage']
+    ]);
+    var lead=$('bodyLead'); lead.textContent='';
+    lead.appendChild(document.createTextNode((P.name||'Phase')+' seit '+dmy2(P.start)+': Gewicht '));
+    lead.appendChild(el('b',null,n2(neu7)+' kg'));
+    lead.appendChild(document.createTextNode(' im Schnitt der letzten 7 Tage'));
+    if(rest!=null){
+      lead.appendChild(document.createTextNode(', noch '));
+      lead.appendChild(el('b',null,n2(rest)+' kg'));
+      lead.appendChild(document.createTextNode(' bis zum Ziel von '+n2(P.zielKg,0)+' kg.'));
+    }
+    kpis($('body'),[
+      ['Änderung pro Woche (7-Tage-Schnitt)', delta==null?'–':sg(delta)+' kg', 'Korridor '+(P.korridor||'–'), delta==null?'':(delta>0.25?'warn':(delta>=0.1?'ok':''))],
+      ['Bis Zielgewicht '+n2(P.zielKg,0)+' kg', n2(rest)+' kg', 'Ziel ca. '+dmy2(P.ende)],
+      ['Tagesziel Kalorien', P.kcal==null?'–':P.kcal.toLocaleString('de-DE')+' kcal', 'MacroFactor'],
+      ['Makros pro Tag', P.proteinG!=null?P.proteinG+' g P':'–', (P.fettG!=null?P.fettG+' g Fett · ':'')+(P.khG!=null?P.khG+' g KH':'')]
+    ]);
+
+    // Liniendiagramm: Gewicht + gestrichelter Zielpfad (Start → Ziel), Achse Monate
+    var x0=Math.min(t(g[0].datum), P.start?t(P.start):Infinity), x1=Math.max(t(P.ende||last.datum), t(last.datum));
+    var mTicks=[], d0=new Date(x0); d0.setDate(1); d0.setHours(12,0,0,0); d0.setMonth(d0.getMonth()+1);
+    for(var dd=new Date(d0); dd.getTime()<=x1; dd.setMonth(dd.getMonth()+(NARROW?2:1))) mTicks.push([dd.getTime(), dd.toLocaleString('de-DE',{month:'short'}).replace('.','')+' '+String(dd.getFullYear()).slice(2)]);
+    var path=(P.start&&P.startKg!=null&&P.ende&&P.zielKg!=null)?[[t(P.start),P.startKg],[t(P.ende),P.zielKg]]:null;
+    lineChart($('bodyChart'),{label:'Gewicht von '+dmy2(g[0].datum)+' bis '+dmy2(last.datum)+', zuletzt '+n2(last.kg)+' kg'+(path?'; Zielpfad bis '+n2(P.zielKg,0)+' kg am '+dmy2(P.ende):''),
+      x0:x0,x1:x1,xTicks:mTicks,path:path,n:5,wide:true,tip:$('bodyTip'),fmt:function(v){ return n2(v,1)+' kg'; },
+      pts:g.map(function(r){ return {x:t(r.datum),y:r.kg,label:dmy2(r.datum)+': '+n2(r.kg)+' kg'+(r.notiz?' · '+r.notiz:'')}; })});
+    if(path) $('bodyPathLbl').textContent='(gestrichelt: '+dmy2(P.start).slice(0,6)+' '+n2(P.startKg,1)+' kg → '+n2(P.zielKg,0)+' kg am '+dmy2(P.ende)+')';
+
+    if(kc.length){
+      $('kcalBox').hidden=false;
+      barChart($('kcalChart'),{label:'Kalorien pro Tag',ref:P.kcal||null,dec:0,wide:true,rows:kc.map(function(r){
+        var dd2=new Date(r.datum+'T12:00:00'); return {v:r.kcal,x:WDs[dd2.getDay()]+' '+dmy2(r.datum).slice(0,2)+'.',t:dmy2(r.datum)+': '+Number(r.kcal).toLocaleString('de-DE')+' kcal'}; })});
+    }
+    var ev=$('bodyEval'); ev.textContent='';
+    [['Nächste Bewertung',dmy2(P.naechsteBewertung)],['Bedingung',P.bedingung],['Zielrate',P.zielrate]].forEach(function(r){ if(!r[1]) return; ev.appendChild(el('dt',null,r[0])); ev.appendChild(el('dd',null,r[1])); });
+    $('bodyNote').textContent=(kcAvg==null
+      ? 'Kalorien: Für die letzten 2 Wochen liegen noch keine vollständigen Tageswerte aus MacroFactor (über Health Connect) vor, darum „–“. '
+      : 'Kalorien aus MacroFactor über Health Connect: '+kc.length+' von 14 Tagen mit Werten. In den Schnitt kommen nur vollständige Tage (ab 1.500 kcal, ohne heute). ')
+      +(K.source?'Quelle Gewicht: '+K.source+'.':'');
+  }
+
+  // Fuß
+  var gen=new Date(D.generatedAt);
+  // Ampel oben links (Morgenlauf-Status). Die Zeile unten auf der Seite gibt es nicht mehr.
+  function renderFooter(){
+    var stale = (Date.now()-gen.getTime()) > 26*3600e3;
+    var worst='ok';
+    (D.sources||[]).forEach(function(s){ if(s.status!=='ok') worst = (s.status==='warn' && worst!=='crit')?'warn':'crit'; });
+    if(stale && worst==='ok') worst='warn';
+    $('orb').dataset.state=worst;
+    $('orb').setAttribute('aria-label', worst==='ok'?'Morgenlauf erfolgreich':'Morgenlauf mit Problemen');
+  }
+  renderFooter();
+
+  // Zeitstrahl + Jetzt (läuft live)
+  var evs=(D.events||[]).map(function(e){ return Object.assign({},e,{s:new Date(e.start),e:new Date(e.end)}); }).sort(function(a,b){return a.s-b.s;});
+  var CIRC=263.9;
+  function fmtLeft(ms){ var m=Math.max(0,Math.round(ms/6e4)); var h=Math.floor(m/60); return h? h+':'+String(m%60).padStart(2,'0') : m+'′'; }
+  function tick(){
+    var now=new Date(); var isToday = now.toDateString()===day.toDateString();
+    // Abend-Modus: ab 17 Uhr oder nach dem letzten Termin. Dann rückt "Morgen" nach oben.
+    var lastEnd = evs.length ? evs[evs.length-1].e : null;
+    var evening = isToday && (now.getHours()>=17 || (lastEnd && now>=lastEnd));
+    document.body.classList.toggle('evening', !!evening);
+    $('greeting').textContent = evening ? 'Guten Abend'+greetRest : greetBase;
+    // Laufender bzw. nächster Termin (steht nur oben in "Aktuell", nicht doppelt im Zeitstrahl)
+    var cur=null,nxt=null;
+    if(isToday){ evs.forEach(function(e){ if(now>=e.s&&now<e.e) cur=e; else if(now<e.s&&!nxt) nxt=e; }); }
+    else if(now<day){ nxt=evs[0]||null; }
+    var shown = cur || nxt;
+    $('qEvV').textContent = String(isToday ? evs.length : 0);
+    // Zeitstrahl
+    var ul=$('timeline'); ul.textContent='';
+    var rest=evs.filter(function(e){ return e!==shown; });
+    if(!evs.length) ul.appendChild(el('p','empty','Heute keine Termine.'));
+    else if(!rest.length) ul.appendChild(el('p','empty','Keine weiteren Termine heute.'));
+    var markPlaced=false;
+    rest.forEach(function(e){
+      if(isToday && !markPlaced && now<e.s){ var m=el('div','nowmark'); m.setAttribute('aria-hidden','true'); var holder=el('li'); holder.style.cssText='padding:0;border:0;display:block;height:2px'; holder.appendChild(m); ul.appendChild(holder); markPlaced=true; }
+      var li=el('li'); if(isToday && now>=e.e) li.className='past'; else if(isToday && now>=e.s) li.className='current';
+      li.appendChild(el('span','time',hm(e.s)+'–'+hm(e.e)));
+      var ev=el('span','ev'); ev.appendChild(el('span','t-title',e.title));
+      if(e.who) ev.appendChild(el('span','muted',e.who));
+      if(e.location) ev.appendChild(el('span','muted',e.location));
+      if(e.kind) ev.appendChild(el('span','kind',e.kind));
+      li.appendChild(ev); ul.appendChild(li);
+    });
+    // Aktuell-Karte
+    var bar=$('ringBar');
+    if(cur){
+      $('nowLabel').textContent='Läuft gerade'; $('nowTitle').textContent=cur.title;
+      $('nowMeta').textContent=hm(cur.s)+'–'+hm(cur.e)+(cur.who?' · '+cur.who:'')+(cur.location?' · '+cur.location:'');
+      var p=(now-cur.s)/(cur.e-cur.s); bar.setAttribute('stroke-dashoffset',String(CIRC*(1-p)));
+      $('ringTxt').textContent=fmtLeft(cur.e-now); $('ringLbl').textContent='NOCH';
+    } else if(nxt){
+      $('nowLabel').textContent='Als Nächstes'; $('nowTitle').textContent=nxt.title;
+      $('nowMeta').textContent=hm(nxt.s)+'–'+hm(nxt.e)+(nxt.who?' · '+nxt.who:'')+(nxt.location?' · '+nxt.location:'');
+      var wait=nxt.s-now; bar.setAttribute('stroke-dashoffset',String(CIRC*Math.min(1,wait/(3*3600e3))));
+      $('ringTxt').textContent=fmtLeft(wait); $('ringLbl').textContent='BIS START';
+    } else {
+      $('nowLabel').textContent= isToday?'Feierabend':'Kein Termin'; $('nowTitle').textContent= isToday?'Für heute ist nichts mehr geplant':'Heute keine Termine';
+      $('nowMeta').textContent=''; bar.setAttribute('stroke-dashoffset','0'); $('ringTxt').textContent='✓'; $('ringLbl').textContent='FREI';
+    }
+    // Kein "Danach" mehr (steht im Zeitstrahl). Morgen-Hinweis, wenn heute nichts mehr folgt.
+    var after = shown ? evs[evs.indexOf(shown)+1] : null;
+    if(!after && tm.length){ var t=tm[0]; $('nextLine').textContent='Morgen: '+hm(new Date(t.start))+' '+t.title; }
+    else $('nextLine').textContent='';
+  }
+  tick(); setInterval(function(){ tick(); renderFooter(); }, 30000);
+
+  // Schnittstelle für die Live-Daten von Google (siehe unten): ersetzt Termine und zeigt Posteingang
+  window.JarvisLive = {
+    setEvents:function(today, tomorrow){
+      day=new Date(); day.setHours(12,0,0,0);
+      $('dateline').textContent = WD[day.getDay()]+', '+day.getDate()+'. '+day.toLocaleString('de-DE',{month:'long'})+' · KW '+isoWeek(day);
+      evs=today.map(function(e){ return Object.assign({},e,{s:new Date(e.start),e:new Date(e.end)}); }).sort(function(a,b){return a.s-b.s;});
+      tm=tomorrow; renderTomorrow(); tick(); renderHabits();
+    },
+    // Prüfungen & Abgaben: Klassenarbeiten kommen live aus dem Stundenplan; andere Abgaben bleiben aus dem Briefing
+    setDeadlines:function(list){
+      var base=(D.deadlines||[]).filter(function(x){ return x.kind!=='Klassenarbeit'; });
+      dls=base.concat(list).sort(function(a,b){return new Date(a.date)-new Date(b.date);});
+      renderDeadlines();
+    },
+    // Live-Gmail: list = eingeordnete Posteingangs-Mails, warten = gesendete Threads ohne Antwort
+    setMails:function(list, at, warten){ live.gmail=list; live.warten=warten||[]; live.stand=at; renderMails(); },
+    setGoogle:setGoogle,
+    // GMX live vom Render-Server: box = GMX-Fach wie aus dem Seitenbau; note = kurzer Zustand („lädt“, Fehler)
+    setGmx:function(box, note){ if(box){ live.gmx=box; live.gmxAt=new Date(); } live.gmxState=note||''; renderMails(); },
+    clear:function(){ live.gmail=null; live.warten=[]; renderMails(); }
+  };
+  document.dispatchEvent(new Event('jarvis-ready'));
+}
+// Kurzübersicht oben im Tab Heute: spiegelt die bestehenden Anzeigen (nur Anzeige, keine Daten)
+(function(){
+  var pairs=[['mailCount','qMailsV'],['bDepot','qDepV']];
+  function sync(){ pairs.forEach(function(p){ var s=document.getElementById(p[0]), d=document.getElementById(p[1]); if(s&&d) d.textContent=s.textContent||'0'; }); }
+  pairs.forEach(function(p){ var s=document.getElementById(p[0]); if(s) new MutationObserver(sync).observe(s,{childList:true,characterData:true,subtree:true}); });
+  sync();
+
+  // Aufklappbare Karten: Antippen der Karte (nicht des aufgeklappten Teils, nicht von Links/Knöpfen) klappt „.more“ auf und zu.
+  document.querySelectorAll('.clk').forEach(function(card){
+    var more=card.querySelector('.more'); if(!more) return;
+    card.setAttribute('tabindex','0'); card.setAttribute('aria-expanded','false');
+    var h=card.querySelector('h2'); if(h) card.setAttribute('aria-label',(card.getAttribute('aria-label')||h.textContent)+', antippen zum Auf- und Zuklappen');
+    function toggle(){ var open=more.hidden; more.hidden=!open; card.setAttribute('aria-expanded',String(open)); }
+    card.addEventListener('click',function(ev){
+      if(ev.target.closest('.more,.tgl,a,button,input,label,select,summary,details')) return;
+      if(window.getSelection&&String(window.getSelection())) return;
+      toggle();
+    });
+    card.addEventListener('keydown',function(ev){
+      if(ev.target!==card) return;
+      if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); toggle(); }
+    });
+  });
+
+  // Gewinn im Depot: Antippen wechselt zwischen Prozent und Euro (die Karte klappt dabei nicht auf)
+  function flip(t){ var pct=t.dataset.show!=='eur'; t.dataset.show=pct?'eur':'pct'; t.textContent=pct?t.dataset.eur:t.dataset.pct; }
+  document.addEventListener('click',function(ev){ var t=ev.target.closest('.tgl[data-pct]'); if(t){ ev.stopPropagation(); flip(t); } },true);
+  document.addEventListener('keydown',function(ev){ var t=ev.target.closest&&ev.target.closest('.tgl[data-pct]'); if(t&&(ev.key==='Enter'||ev.key===' ')){ ev.preventDefault(); flip(t); } });
+})();
+</script>
+<script>
+/* Live-Daten von Google: Kalender und Gmail werden nur im Browser geladen (nur lesend), nie im Repo gespeichert.
+   Anmeldung über Google Identity Services. Der Zugang gilt ca. 1 Stunde, danach einmal "Neu verbinden" klicken. */
+(function(){
+  var CLIENT_ID='367940467320-ndrcper0ggv5t7mf7u7l8ea0p233nigl.apps.googleusercontent.com';
+  // drive.file: nur Dateien, die diese Seite selbst anlegt (hier: Jarvis-erledigt.json für die Häkchen)
+  var SCOPES='https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/drive.file';
+  var DRIVE='https://www.googleapis.com/auth/drive.file', SYNCFILE='Jarvis-erledigt.json';
+  var TKEY='jarvis-gtoken', USED='jarvis-google', HINT='jarvis-ghint';
+  var POLL=2*60e3;
+  var btn=document.getElementById('gBtn');
+  var token=null, client=null, timer=null, last=0, busy=false, calIds=null, driveOk=false;
+  var store={get:function(k){try{return localStorage.getItem(k);}catch(e){return null;}},
+             set:function(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}}};
+  function state(txt,cls){ btn.textContent=txt; btn.className=cls||''; }
+
+  // gespeicherten Zugang nur nutzen, solange er gültig ist
+  try{ var t=JSON.parse(store.get(TKEY)||'null'); if(t&&t.exp>Date.now()+60e3) token=t; else store.set(TKEY,null); }catch(e){}
+  driveOk=store.get('jarvis-gdrive')==='1';
+
+  function loadGis(){
+    return new Promise(function(ok,fail){
+      if(window.google&&google.accounts&&google.accounts.oauth2) return ok();
+      var s=document.createElement('script'); s.src='https://accounts.google.com/gsi/client'; s.async=true;
+      s.onload=function(){ok();}; s.onerror=function(){fail(new Error('Google-Skript nicht ladbar'));};
+      document.head.appendChild(s);
+    });
+  }
+  var connecting=0;
+  function connect(){
+    if(Date.now()-connecting<15e3) return; connecting=Date.now();
+    state('Verbinde …');
+    loadGis().then(function(){
+      if(!client) client=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,login_hint:store.get(HINT)||undefined,callback:function(r){
+        connecting=0;
+        if(r.error){ state('Google verbinden','err'); return; }
+        if(!google.accounts.oauth2.hasGrantedAllScopes(r,'https://www.googleapis.com/auth/calendar.readonly','https://www.googleapis.com/auth/gmail.modify')){
+          state('Zugriff fehlt – neu verbinden','err'); return;
+        }
+        driveOk=google.accounts.oauth2.hasGrantedAllScopes(r,DRIVE); store.set('jarvis-gdrive',driveOk?'1':null);
+        token={v:r.access_token,exp:Date.now()+(Number(r.expires_in)||3600)*1000};
+        store.set(TKEY,JSON.stringify(token)); store.set(USED,'1');
+        refresh(true); rememberAccount();
+      },error_callback:function(){ connecting=0; state('Google verbinden','err'); }});
+      client.requestAccessToken({prompt:store.get(USED)?'':'consent'});
+    }).catch(function(){ state('Google nicht erreichbar','err'); });
+  }
+  // Konto merken: beim nächsten Login wählt Google es direkt aus (keine Kontoauswahl)
+  function rememberAccount(){
+    if(store.get(HINT)) return;
+    api('https://gmail.googleapis.com/gmail/v1/users/me/profile').then(function(p){ if(p.emailAddress) store.set(HINT,p.emailAddress); }).catch(function(){});
+  }
+  // Automatisch erneuern: Google erlaubt das Anmeldefenster nur nach einer Nutzeraktion.
+  // Darum erneuert der nächste Klick/Tipp auf der Seite den Zugang, wenn er abgelaufen ist oder bald abläuft.
+  function needsRenew(){ return store.get(USED) && (!token || token.exp-Date.now()<10*60e3); }
+  document.addEventListener('pointerup',function(ev){
+    if(ev.target===btn || !needsRenew()) return;
+    if(window.google&&google.accounts&&google.accounts.oauth2) connect();
+  },true);
+  document.addEventListener('keydown',function(ev){ if(ev.key==='Enter' && needsRenew() && window.google&&google.accounts&&google.accounts.oauth2) connect(); },true);
+  function gStatus(st){ if(window.JarvisLive&&window.JarvisLive.setGoogle) window.JarvisLive.setGoogle(st); }
+  function expired(){ token=null; store.set(TKEY,null); state('Neu verbinden','err'); btn.title='Google-Zugang abgelaufen. Klicken zum Erneuern.'; gStatus('abgelaufen'); }
+
+  function api(url){
+    if(!token||token.exp<Date.now()) return Promise.reject({expired:true});
+    return fetch(url,{headers:{Authorization:'Bearer '+token.v}}).then(function(r){
+      if(r.status===401) throw {expired:true};
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return r.json();
+    });
+  }
+
+  // Kalender: Hauptkalender + "Stundenplan", heute und morgen
+  function calendars(){
+    if(calIds) return Promise.resolve(calIds);
+    return api('https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader').then(function(r){
+      calIds=(r.items||[]).filter(function(c){return c.primary||/stundenplan/i.test(c.summary||'');})
+        .map(function(c){return {id:c.id,school:!c.primary};});
+      return calIds;
+    });
+  }
+  function mapEvent(e,school){
+    var m=/^(.*?)\s*\(([^)]+)\)\s*$/.exec(e.summary||'');
+    return {id:e.id,start:e.start.dateTime,end:e.end.dateTime,title:m?m[1]:(e.summary||'(ohne Titel)'),
+            who:m?m[2]:'',location:e.location||'',kind:school?'Schule':'Privat'};
+  }
+  function loadCalendar(){
+    var a=new Date(); a.setHours(0,0,0,0); var mid=new Date(a); mid.setDate(mid.getDate()+1); var b=new Date(a); b.setDate(b.getDate()+2);
+    return calendars().then(function(cs){
+      return Promise.all(cs.map(function(c){
+        var q='?singleEvents=true&orderBy=startTime&maxResults=100&timeMin='+encodeURIComponent(a.toISOString())+'&timeMax='+encodeURIComponent(b.toISOString());
+        return api('https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(c.id)+'/events'+q).then(function(r){
+          return (r.items||[]).filter(function(e){return e.status!=='cancelled'&&e.start&&e.start.dateTime;}).map(function(e){return mapEvent(e,c.school);});
+        });
+      }));
+    }).then(function(lists){
+      var all=[].concat.apply([],lists);
+      var today=all.filter(function(e){return new Date(e.start)<mid;});
+      var tomorrow=all.filter(function(e){return new Date(e.start)>=mid;}).sort(function(x,y){return new Date(x.start)-new Date(y.start);});
+      window.JarvisLive.setEvents(today,tomorrow);
+    });
+  }
+
+  // Gmail-Löschen: Thread in den Papierkorb (threads trash). Nur mit Google-Verbindung.
+  function trashGmail(threadId){
+    if(!token) return Promise.reject(new Error('Google nicht verbunden'));
+    if(token.exp<Date.now()) return Promise.reject({expired:true});
+    return fetch(GM+'threads/'+encodeURIComponent(threadId)+'/trash',{method:'POST',headers:{Authorization:'Bearer '+token.v}}).then(function(r){
+      if(r.status===401) throw {expired:true};
+      if(!r.ok) throw new Error('Gmail meldet Fehler '+r.status);
+      return r.json();
+    });
+  }
+  // GMX-Löschen über den Render-Server (POST /loeschen, prüft denselben Google-Zugang)
+  var GMX_DEL='https://jarvis-gmx-mcp.onrender.com/loeschen';
+  function trashGmx(id){
+    if(!token) return Promise.reject(new Error('Google nicht verbunden'));
+    if(token.exp<Date.now()) return Promise.reject({expired:true});
+    return fetch(GMX_DEL,{method:'POST',headers:{Authorization:'Bearer '+token.v,'Content-Type':'application/json'},body:JSON.stringify({id:id}),cache:'no-store'}).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(j){
+        if(r.status===401||r.status===403) throw {expired:true};
+        if(!r.ok||!j.ok) throw new Error(j.error||('Fehler '+r.status));
+        return j;
+      });
+    });
+  }
+  window.JarvisGoogleTrash=function(box,id){ return box==='gmx'?trashGmx(id):trashGmail(id); };
+
+  // GMX „In Spam“ über den Render-Server (POST /spam, gleicher Google-Zugang wie /loeschen)
+  var GMX_SPAM='https://jarvis-gmx-mcp.onrender.com/spam';
+  function spamGmx(id){
+    if(!token) return Promise.reject(new Error('Google nicht verbunden'));
+    if(token.exp<Date.now()) return Promise.reject({expired:true});
+    return fetch(GMX_SPAM,{method:'POST',headers:{Authorization:'Bearer '+token.v,'Content-Type':'application/json'},body:JSON.stringify({id:id}),cache:'no-store'}).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(j){
+        if(r.status===401||r.status===403) throw {expired:true};
+        if(!r.ok||!j.ok) throw new Error(j.error||('Fehler '+r.status));
+        return j;
+      });
+    });
+  }
+  window.JarvisGoogleSpam=function(id){ return spamGmx(id); };
+
+  // Klassenarbeiten live: Stundenplan, 60 Tage voraus, Suchwort „Arbeit“ (Technikerarbeit ist keine Prüfung)
+  function loadArbeiten(){
+    var a=new Date(); a.setHours(0,0,0,0); var b=new Date(a); b.setDate(b.getDate()+60);
+    return calendars().then(function(cs){
+      return Promise.all(cs.filter(function(c){return c.school;}).map(function(c){
+        var q='?singleEvents=true&orderBy=startTime&maxResults=50&q=Arbeit&timeMin='+encodeURIComponent(a.toISOString())+'&timeMax='+encodeURIComponent(b.toISOString());
+        return api('https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(c.id)+'/events'+q).then(function(r){
+          return (r.items||[]).filter(function(e){ return e.status!=='cancelled'&&e.start&&(e.start.dateTime||e.start.date)&&!/technikerarbeit/i.test(e.summary||''); })
+            .map(function(e){
+              var m=/^(.*?)\s*\(([^)]+)\)\s*$/.exec(e.summary||'');
+              return {id:'cal-'+e.id,title:m?m[1]:(e.summary||'Arbeit'),date:e.start.dateTime||(e.start.date+'T08:00:00'),kind:'Klassenarbeit'};
+            });
+        });
+      })).then(function(lists){ return [].concat.apply([],lists); });
+    });
+  }
+
+  // Gmail: Posteingang der letzten 2 Tage, eingeordnet mit mail-regeln.js (Betreff und Auszug nur im Speicher, nie angezeigt).
+  // Dazu „Warten“: gesendete Threads der letzten 7 Tage, in denen die letzte Mail von Janek ist.
+  var GM='https://gmail.googleapis.com/gmail/v1/users/me/';
+  function hdrs(m){ var h={}; (m.payload&&m.payload.headers||[]).forEach(function(x){h[x.name.toLowerCase()]=x.value;}); return h; }
+  function nameOf(v){ v=String(v||''); return v.replace(/\s*<[^>]*>\s*$/,'').replace(/^"|"$/g,'').trim()||v; }
+  function addrOf(v){ var m=/<([^>]+)>/.exec(v||''); return (m?m[1]:String(v||'')).trim().toLowerCase(); }
+  function loadMail(){
+    var R=window.JarvisRegeln, me=(store.get(HINT)||'').toLowerCase();
+    var H='&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=List-Unsubscribe&metadataHeaders=List-Id&metadataHeaders=Precedence';
+    var inbox=api(GM+'messages?maxResults=40&q='+encodeURIComponent('in:inbox newer_than:2d')).then(function(r){
+      return Promise.all((r.messages||[]).map(function(m){ return api(GM+'messages/'+m.id+'?format=metadata'+H); }));
+    }).then(function(msgs){
+      return msgs.map(function(m){
+        var h=hdrs(m), lab=m.labelIds||[], kat=[];
+        if(lab.indexOf('CATEGORY_PROMOTIONS')>=0) kat.push('promotions');
+        if(lab.indexOf('CATEGORY_SOCIAL')>=0) kat.push('social');
+        var e=R?R.einordnen({adresse:addrOf(h.from),betreff:h.subject||'',text:m.snippet||'',ordner:lab.indexOf('SPAM')>=0?'Spam':'Posteingang',
+          liste:!!(h['list-unsubscribe']||h['list-id']||/bulk|list/i.test(h.precedence||'')),kategorien:kat}):{gruppe:'antwort',grund:'',regel:'rest'};
+        return {id:m.threadId,box:'gmail',gruppe:e.gruppe,why:e.grund,regel:e.regel,quelle:'Regel',from:nameOf(h.from),
+          link:'https://mail.google.com/mail/u/0/#inbox/'+m.threadId,unread:lab.indexOf('UNREAD')>=0,betreff:String(h.subject||'').slice(0,200),auszug:String(m.snippet||'').slice(0,300)};
+      });
+    });
+    var sent=api(GM+'threads?maxResults=15&q='+encodeURIComponent('in:sent newer_than:7d')).then(function(r){
+      return Promise.all((r.threads||[]).map(function(t){ return api(GM+'threads/'+t.id+'?format=metadata&metadataHeaders=To'); }));
+    }).then(function(ths){
+      var out=[], seenTo={};
+      ths.forEach(function(t){
+        var ms=t.messages||[], last=ms[ms.length-1]; if(!last) return;
+        var lab=last.labelIds||[]; if(lab.indexOf('SENT')<0||lab.indexOf('DRAFT')>=0) return;
+        var to=String(hdrs(last).to||'').split(',')[0], adr=addrOf(to);
+        if(!adr||adr===me||seenTo[adr]) return; seenTo[adr]=1;
+        var d=new Date(Number(last.internalDate));
+        out.push({id:t.id,box:'gmail',gruppe:'warten',from:nameOf(to),regel:'gesendet',quelle:'Regel',
+          why:'Du hast am '+d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})+' geschrieben, noch keine Antwort',
+          link:'https://mail.google.com/mail/u/0/#sent/'+t.id});
+      });
+      return out;
+    }).catch(function(e){ if(e&&e.expired) throw e; console.warn('Warten-Liste nicht ladbar',e); return []; });
+    return Promise.all([inbox,sent]).then(function(r){ window.JarvisLive.setMails(r[0],new Date(),r[1]); });
+  }
+
+  // GMX live: Der GMX-Server auf Render (tools/gmx-mcp/live.mjs) liest das Postfach per IMAP und ordnet mit denselben
+  // Regeln ein. Er prüft den Google-Zugang dieser Seite und liefert Absender, Gruppe, Grund, Betreff und kurzen Auszug. Nichts davon wird gespeichert.
+  // Render schläft nach 15 Minuten ohne Aufruf, der erste Abruf dauert dann bis zu einer Minute.
+  // Klappt es nicht, bleibt der Stand vom letzten Seitenbau (GMX-Abruf in GitHub Actions).
+  var GMX_LIVE='https://jarvis-gmx-mcp.onrender.com/live', gmxOk=0;
+  function gmxSet(box,note){ if(window.JarvisLive&&window.JarvisLive.setGmx) window.JarvisLive.setGmx(box,note); }
+  var gmxRun=null;
+  function loadGmx(force){
+    if(gmxRun) return gmxRun;
+    if(!token||token.exp<Date.now()||!window.fetch) return Promise.resolve(false);
+    var slow=setTimeout(function(){ gmxSet(null,'GMX-Server startet, bis zu 1 Minute …'); },4000);
+    var ctl=window.AbortController?new AbortController():null, stop=setTimeout(function(){ if(ctl) ctl.abort(); },90e3);
+    return gmxRun=fetch(GMX_LIVE+(force?'?neu':''),{headers:{Authorization:'Bearer '+token.v},signal:ctl?ctl.signal:undefined,cache:'no-store'})
+      .then(function(r){
+        if(r.status===401||r.status===403) throw new Error('Google-Zugang nicht angenommen');
+        return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok||!j.groups) throw new Error(j.error||('HTTP '+r.status)); return j; });
+      })
+      .then(function(box){ gmxOk=Date.now(); gmxSet(box,''); return true; })
+      .catch(function(e){
+        console.warn('GMX live nicht ladbar',e);
+        gmxSet(null,'GMX live gerade nicht erreichbar'+(gmxOk?', zeigt Stand '+new Date(gmxOk).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):', zeigt letzten Abruf'));
+        return false;
+      })
+      .then(function(ok){ clearTimeout(slow); clearTimeout(stop); gmxRun=null; return ok; });
+  }
+  window.JarvisGmxLive=loadGmx;
+
+  // Häkchen geräteübergreifend: Datei Jarvis-erledigt.json in Janeks Google Drive.
+  // Pro Aufgabe gilt der neuere Stand (Zeitpunkt "at"). Einträge älter als 30 Tage fallen weg.
+  var fileId=null, syncing=false, syncAgain=false, synced='';
+  function drive(url,opt){
+    if(!token||token.exp<Date.now()) return Promise.reject({expired:true});
+    opt=opt||{}; opt.headers=Object.assign({Authorization:'Bearer '+token.v},opt.headers||{});
+    return fetch(url,opt).then(function(r){
+      if(r.status===401) throw {expired:true};
+      if(!r.ok) throw new Error('Drive HTTP '+r.status);
+      return r.status===204?null:r.json();
+    });
+  }
+  function syncTasks(){
+    if(!window.JarvisTasks||!token||!driveOk) return Promise.resolve();
+    if(syncing){ syncAgain=true; return Promise.resolve(); }
+    syncing=true;
+    var find=fileId?Promise.resolve(fileId):drive('https://www.googleapis.com/drive/v3/files?spaces=drive&fields=files(id)&q='+encodeURIComponent("name='"+SYNCFILE+"' and trashed=false"))
+      .then(function(r){ fileId=(r.files&&r.files[0]&&r.files[0].id)||null; return fileId; });
+    return find.then(function(id){
+      // Lesefehler nicht verschlucken: sonst überschreibt der lokale Stand die Häkchen der anderen Geräte.
+      return id?drive('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media'):{};
+    }).then(function(remote){
+      var tasks=(remote&&remote.tasks)||{}, local=window.JarvisTasks.local(), base={}, out={}, cut=Date.now()-30*864e5;
+      Object.keys(tasks).forEach(function(k){ var x=tasks[k]; if(x&&Number(x.at)>cut){ base[k]={done:!!x.done,at:Number(x.at)}; out[k]=base[k]; } });
+      Object.keys(local).forEach(function(k){ if(local[k].at && (!out[k]||local[k].at>out[k].at)) out[k]=local[k]; });
+      window.JarvisTasks.apply(out);
+      var body=JSON.stringify({version:1,hinweis:'Erledigt-Häkchen vom Jarvis-Dashboard',tasks:out});
+      if(fileId && JSON.stringify(base)===JSON.stringify(out)){ synced=body; return; }
+      if(fileId) return drive('https://www.googleapis.com/upload/drive/v3/files/'+fileId+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body:body}).then(function(){ synced=body; });
+      var b='jarvis'+Date.now();
+      var multi='--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:SYNCFILE,mimeType:'application/json'})
+        +'\r\n--'+b+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+b+'--';
+      return drive('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:multi})
+        .then(function(r){ fileId=r.id; synced=body; });
+    }).catch(function(e){ if(e&&e.expired) expired(); else console.warn('Häkchen-Abgleich fehlgeschlagen',e); })
+    .then(function(){ syncing=false; if(syncAgain){ syncAgain=false; return syncTasks(); } });
+  }
+  // Gewohnheiten und Fokus-Timer: je eine kleine JSON-Datei in Drive. Pro Eintrag gilt der neuere Stand ("at").
+  var jsonIds={}, jsonBusy={};
+  function syncSink(key){
+    var s=window.JarvisSinks&&window.JarvisSinks[key];
+    if(!s||!token||!driveOk) return Promise.resolve();
+    if(jsonBusy[key]){ jsonBusy[key]=2; return Promise.resolve(); }
+    jsonBusy[key]=1;
+    var name=s.file;
+    var find=(name in jsonIds)?Promise.resolve(jsonIds[name]):drive('https://www.googleapis.com/drive/v3/files?spaces=drive&fields=files(id)&q='+encodeURIComponent("name='"+name+"' and trashed=false"))
+      .then(function(r){ jsonIds[name]=(r.files&&r.files[0]&&r.files[0].id)||null; return jsonIds[name]; });
+    return find.then(function(id){
+      // Lesefehler nicht verschlucken: sonst würde eine leere Liste die Datei überschreiben.
+      return id?drive('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media'):{};
+    }).then(function(remote){
+      var rItems=(remote&&remote.items)||{}, local=s.local(), out={}, cut=Date.now()-s.keep*864e5;
+      Object.keys(rItems).forEach(function(k){ var x=rItems[k]; if(x&&Number(x.at)>cut) out[k]=x; });
+      Object.keys(local).forEach(function(k){ var x=local[k]; if(x&&Number(x.at)>cut&&(!out[k]||Number(x.at)>Number(out[k].at))) out[k]=x; });
+      s.apply(out);
+      if(jsonIds[name] && JSON.stringify(rItems)===JSON.stringify(out)) return;
+      var body=JSON.stringify({version:1,hinweis:'Jarvis-Daten, nur für das Dashboard',items:out});
+      if(jsonIds[name]) return drive('https://www.googleapis.com/upload/drive/v3/files/'+jsonIds[name]+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body:body});
+      var b='jarvis'+Date.now();
+      var multi='--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:name,mimeType:'application/json'})
+        +'\r\n--'+b+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+b+'--';
+      return drive('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:multi})
+        .then(function(r){ jsonIds[name]=r.id; });
+    }).catch(function(e){ if(e&&e.expired) expired(); else console.warn('Abgleich '+name+' fehlgeschlagen',e); })
+    .then(function(){ var again=jsonBusy[key]===2; jsonBusy[key]=0; if(again) return syncSink(key); });
+  }
+  function hookSinks(){
+    Object.keys(window.JarvisSinks||{}).forEach(function(k){
+      var t=null; window.JarvisSinks[k].onChange=function(){ clearTimeout(t); t=setTimeout(function(){ if(needsRenew()&&!token) return; syncSink(k); },800); };
+    });
+  }
+
+  var toggleTimer=null;
+  function hookTasks(){ if(window.JarvisTasks) window.JarvisTasks.onToggle=function(){ clearTimeout(toggleTimer); toggleTimer=setTimeout(function(){ if(needsRenew()&&!token) return; syncTasks(); },800); }; }
+
+  function refresh(force){
+    if(!window.JarvisLive||busy) return;
+    if(!token){ return; }
+    if(!force&&Date.now()-last<30e3) return;
+    busy=true; state('Lädt …','on');
+    syncTasks();
+    Object.keys(window.JarvisSinks||{}).forEach(function(k){ syncSink(k); });
+    var arbeiten=loadArbeiten().then(function(l){ window.JarvisLive.setDeadlines(l); }).catch(function(e){
+      if(e&&e.expired) throw e; console.warn('Klassenarbeiten nicht ladbar',e);
+    });
+    // GMX live (Render-Server) bei jedem Lauf mit abrufen. Fehler landen im Fach als Hinweis, nicht als Abbruch.
+    var gmx=window.JarvisGmxLive?window.JarvisGmxLive(false):Promise.resolve(false);
+    Promise.all([loadCalendar(),loadMail(),arbeiten,gmx]).then(function(){
+      last=Date.now(); var d=new Date();
+      state('Verbunden · Stand '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),'on');
+      btn.title='Kalender, Gmail und GMX live. Klicken zum Neuladen.'; gStatus('live');
+    }).catch(function(e){
+      if(e&&e.expired) expired(); else { state('Fehler – erneut versuchen','err'); btn.title=String(e&&e.message||e); }
+    }).then(function(){ busy=false; });
+  }
+
+  btn.addEventListener('click',function(){ if(token) refresh(true); else connect(); });
+
+  function start(){
+    btn.hidden=false; hookTasks(); hookSinks();
+    if(token) refresh(true); else { state(store.get(USED)?'Neu verbinden':'Google verbinden'); gStatus(store.get(USED)?'abgelaufen':'aus'); }
+    if(store.get(USED)) loadGis().catch(function(){});
+    if(!timer) timer=setInterval(function(){ if(document.visibilityState==='visible') refresh(); }, POLL);
+  }
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') refresh(); });
+  if(window.JarvisLive) start(); else document.addEventListener('jarvis-ready',start,{once:true});
+})();
+</script>
+</body>
+</html>
